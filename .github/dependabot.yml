@@ -1,13 +1,16 @@
 # Dependabot proposes version updates as pull requests, which run the full CI checks before merge.
 # Each waits 7 days after a release before proposing it, so a malicious or broken release can be
 # withdrawn first; security updates are not delayed. Each package's ecosystem is added with the package.
-# Each entry groups its updates into one pull request a week.
+# Each entry groups its updates into one pull request a week, on Monday at 9am Perth time.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Australia/Perth
     cooldown:
       default-days: 7
     groups:
@@ -18,6 +21,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Australia/Perth
     cooldown:
       default-days: 7
     groups:
@@ -28,6 +34,9 @@ updates:
     directory: /packages/api
     schedule:
       interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Australia/Perth
     cooldown:
       default-days: 7
     groups:
@@ -38,6 +47,9 @@ updates:
     directory: /packages/web
     schedule:
       interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Australia/Perth
     cooldown:
       default-days: 7
     ignore:
@@ -55,6 +67,9 @@ updates:
     directory: /packages/mock-idp
     schedule:
       interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Australia/Perth
     cooldown:
       default-days: 7
     groups:
@@ -65,6 +80,9 @@ updates:
     directory: /packages/mock-idp
     schedule:
       interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Australia/Perth
     cooldown:
       default-days: 7
     ignore:
