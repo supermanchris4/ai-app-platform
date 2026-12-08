@@ -1,6 +1,6 @@
 # ecr-repository
 
-An image repository: tags are immutable, so a tag always names the same build; every image is scanned when pushed; old images expire (the template's 12-aws-deployment.md#compute). A customer-managed key is optional (AWS-0033); without one, ECR encrypts with an AWS-managed key.
+This module creates an image repository: tags are immutable, so a tag always names the same build; every image is scanned when pushed; old images expire (the template's 12-aws-deployment.md#compute). A customer-managed key is optional (AWS-0033); without one, ECR encrypts with an AWS-managed key.
 
 ## Usage
 

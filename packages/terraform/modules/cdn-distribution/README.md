@@ -1,6 +1,6 @@
 # cdn-distribution
 
-One CloudFront distribution, the application's only entry point (the template's 12-aws-deployment.md#edge): the web build from a private bucket through Origin Access Control, and the API through a VPC origin to the internal load balancer over HTTPS, behind AWS WAF and with strict response headers.
+This module creates one CloudFront distribution, the application's only entry point (the template's 12-aws-deployment.md#edge): the web build from a private bucket through Origin Access Control, and the API through a VPC origin to the internal load balancer over HTTPS, behind AWS WAF and with strict response headers.
 
 ## Usage
 

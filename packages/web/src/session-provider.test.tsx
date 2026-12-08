@@ -10,7 +10,7 @@ import { captureNavigation, fakeFetch, jsonResponse } from "./test/fake-api";
 const SESSION = {
   display_name: "Sam Example",
   actor_type: "internal",
-  roles: ["editor.write"],
+  permissions: ["record.read"],
   csrf_token: "session-csrf",
 };
 
@@ -18,7 +18,7 @@ function WhoIsSignedIn() {
   const session = useSession();
   return (
     <p>
-      {session.displayName} holds {session.roles.join(", ")}
+      {session.displayName} holds {session.permissions.join(", ")}
     </p>
   );
 }
@@ -38,7 +38,7 @@ describe("SessionProvider", () => {
     renderProvider();
 
     expect(screen.getByRole("status")).toHaveTextContent("Loading");
-    expect(await screen.findByText("Sam Example holds editor.write")).toBeInTheDocument();
+    expect(await screen.findByText("Sam Example holds record.read")).toBeInTheDocument();
   });
 
   it("sends the session's CSRF token on later state-changing requests", async () => {

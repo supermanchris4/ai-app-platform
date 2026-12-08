@@ -1,27 +1,30 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { RequireRoles } from "./route-guard";
+import { RequirePermission } from "./route-guard";
 import { SessionContext } from "./session";
 
-function renderWithRoles(roles: string[]) {
+function renderWithPermissions(permissions: string[]) {
   render(
-    <SessionContext.Provider value={{ displayName: "Test Person", actorType: "internal", roles }}>
-      <RequireRoles anyOf={["admin.write", "editor.write"]} otherwise={<p>Not permitted</p>}>
+    <SessionContext.Provider
+      value={{ displayName: "Test Person", actorType: "internal", permissions }}
+    >
+      <RequirePermission anyOf={["record.read", "account.view"]} otherwise={<p>Not permitted</p>}>
         <p>Allowed</p>
-      </RequireRoles>
+      </RequirePermission>
     </SessionContext.Provider>,
   );
 }
 
-describe("RequireRoles", () => {
-  it("shows the content to a person holding any of the roles", () => {
-    renderWithRoles(["editor.write"]);
+describe("RequirePermission", () => {
+  it("shows the content to a person holding any of the permissions", () => {
+    renderWithPermissions(["account.view"]);
     expect(screen.getByText("Allowed")).toBeInTheDocument();
   });
 
   it("shows the alternative to anyone else", () => {
-    renderWithRoles(["reader"]);
+    // A write permission never stands in for the read permission.
+    renderWithPermissions(["record.write"]);
     expect(screen.getByText("Not permitted")).toBeInTheDocument();
     expect(screen.queryByText("Allowed")).not.toBeInTheDocument();
   });

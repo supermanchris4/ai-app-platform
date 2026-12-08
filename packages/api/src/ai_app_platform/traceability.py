@@ -26,6 +26,8 @@ _ID = re.compile(rf"\b{ID}\b")
 _HEADING_ID = re.compile(rf"^#{{2,6}} ({ID})\b", re.MULTILINE)
 _TABLE_ID = re.compile(rf"^\| *({ID}) *\|", re.MULTILINE)
 _REQUIREMENTS_LINE = re.compile(r"^\*\*Requirements:\*\*(.*)$")
+# A fenced code block, such as a template's example section, holds no section of its own.
+_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _HEADING = re.compile(r"^(#{1,6}) +(.+?) *$")
 _PY_VERIFIES = re.compile(rf"^Verifies ((?:{ID})(?:(?:, | and ){ID})*)\.")
 _PY_NONE = "Verifies no requirement."
@@ -70,8 +72,17 @@ def _slug(heading: str) -> str:
 def section_citations(path: Path, root: Path) -> list[tuple[str, list[str]]]:
     """Each section of a specification with a Requirements line, as (link, cited IDs)."""
     heading = ""
+    fence = ""
     cited: list[tuple[str, list[str]]] = []
     for line in path.read_text(encoding="utf-8").splitlines():
+        if marker := _FENCE.match(line):
+            if not fence:
+                fence = marker.group(1)
+            elif marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence):
+                fence = ""
+            continue
+        if fence:
+            continue
         if match := _HEADING.match(line):
             heading = match.group(2)
         elif match := _REQUIREMENTS_LINE.match(line.strip()):

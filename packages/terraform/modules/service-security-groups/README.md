@@ -1,6 +1,6 @@
 # service-security-groups
 
-The three security groups of a web service (the template's 12-aws-deployment.md#network-and-security-groups):  load balancer  in: HTTPS from CloudFront only     out: the tasks on the container port tasks          in: the container port from the LB  out: the database; HTTPS to AWS and issuers database       in: its port from the tasks only    out: none
+This module creates the three security groups of a web service (the template's 12-aws-deployment.md#network-and-security-groups):  load balancer  in: HTTPS from CloudFront only     out: the tasks on the container port tasks          in: the container port from the LB  out: the database; HTTPS to AWS and issuers database       in: its port from the tasks only    out: none
 
 ## Usage
 

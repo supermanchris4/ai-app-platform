@@ -25,6 +25,8 @@ node_modules/
 npm-debug.log*
 dist/
 coverage/
+# npm pack output
+*.tgz
 
 # Terraform
 .terraform/

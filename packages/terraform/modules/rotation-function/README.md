@@ -1,6 +1,6 @@
 # rotation-function
 
-AWS's Secrets Manager single-user rotation function for PostgreSQL, installed from the Serverless Application Repository through CloudFormation, using the bootstrap's CloudFormation role: the function's role cannot carry the permissions boundary. See README.md.
+This module installs AWS's Secrets Manager single-user rotation function for PostgreSQL from the Serverless Application Repository through CloudFormation, using the bootstrap's CloudFormation role: the function's role cannot carry the permissions boundary. See README.md.
 
 ## Usage
 

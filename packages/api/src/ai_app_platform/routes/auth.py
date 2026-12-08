@@ -54,7 +54,7 @@ HttpClient = Annotated[httpx.Client, Depends(get_http_client)]
 class SessionResponse(BaseModel):
     display_name: str | None
     actor_type: str
-    roles: list[str]
+    permissions: list[str]
     csrf_token: str
 
 
@@ -180,12 +180,12 @@ def callback(
 
 @router.get("/session", response_model=SessionResponse)
 def session(request: Request, db: DbSession) -> SessionResponse:
-    """Who is signed in, their roles and the session's cross-site request forgery token; 401 otherwise."""
+    """Who is signed in, their permissions and the session's cross-site request forgery token; 401 otherwise."""
     current = _current_session(request, db)
     return SessionResponse(
         display_name=current.display_name,
         actor_type=current.actor_type,
-        roles=sorted(current.roles),
+        permissions=sorted(current.permissions),
         csrf_token=current.csrf_token,
     )
 

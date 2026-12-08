@@ -1,6 +1,6 @@
 # web-acl
 
-An AWS WAF web ACL for a CloudFront distribution (the template's 12-aws-deployment.md#edge): AWS's managed core rule set, known bad inputs and IP reputation list, and a rate limit per client IP on the API. A CloudFront web ACL lives in us-east-1, so the caller passes a provider for that region.
+This module creates an AWS WAF web ACL for a CloudFront distribution (the template's 12-aws-deployment.md#edge): AWS's managed core rule set, known bad inputs and IP reputation list, and a rate limit per client IP on the API. A CloudFront web ACL lives in us-east-1, so the caller passes a provider for that region.
 
 ## Usage
 

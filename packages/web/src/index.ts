@@ -7,6 +7,6 @@ export { ErrorNotice } from "./error-notice";
 export { LocalDate } from "./local-date";
 export { NavLink } from "./nav-link";
 export { navigation, signIn, signInAddress } from "./navigation";
-export { RequireRoles } from "./route-guard";
+export { RequirePermission } from "./route-guard";
 export { SessionProvider } from "./session-provider";
 export { SessionContext, signOut, useSession, type Session } from "./session";

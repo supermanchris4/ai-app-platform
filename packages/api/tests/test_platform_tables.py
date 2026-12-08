@@ -32,7 +32,7 @@ PERSON = AuthContext(
     subject="00000000-0000-4000-8000-000000000001",
     actor_type=ActorType.INTERNAL,
     provider="internal",
-    roles=frozenset({"editor.write"}),
+    permissions=frozenset({"record.write"}),
     display_name="Pat Example",
 )
 

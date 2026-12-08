@@ -21,6 +21,8 @@ jobs:
       contents: read
     uses: ./.github/workflows/security-checks.yml
     with:
+      # The API platform package's own Semgrep rules run over this repository too.
+      api-directory: packages/api
       lockfiles: |
         packages/api/uv.lock
         packages/web/package-lock.json
@@ -38,6 +40,28 @@ jobs:
       postgres-image: postgres:17@sha256:31ba9c94a03ada9988f2bb493a22a75eef3a185884533e5cdbcd498ea835b08f
       postgres-setup-sql: packages/api/tests/database-users.sql
       database-prefix: ci
+
+  semgrep-rules:
+    name: Semgrep rules
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Each rule in the API platform package is tested against its cases, with the image security-checks runs.
+      - name: Test the rules
+        env:
+          SEMGREP_IMAGE: semgrep/semgrep:1.182.0@sha256:4a34048c04fef049f71665047f074cffb00cc3d89482f965a5cd151d589237af
+        working-directory: packages/api
+        run: |
+          for rule in src/ai_app_platform/semgrep/*.yml; do
+            name="$(basename "$rule" .yml)"
+            docker run --rm --volume "$PWD:/src:ro" --workdir /src "$SEMGREP_IMAGE" \
+              semgrep --test --metrics=off --config "$rule" "tests/semgrep/$name.py"
+          done
 
   web:
     name: Web platform

@@ -1,6 +1,6 @@
 # minimal-network
 
-A minimal network for an account with none, shared by the applications in it: one VPC with an internet gateway attached (CloudFront VPC origins need one; nothing routes inbound through it), two private subnets in different Availability Zones, and one NAT gateway for outbound traffic (the template's 12-aws-deployment.md#account-bootstrap, Standard D-05).
+This module creates a minimal network for an account with none, shared by the applications in it: one VPC with an internet gateway attached (CloudFront VPC origins need one; nothing routes inbound through it), two private subnets in different Availability Zones, and one NAT gateway for outbound traffic (the template's 12-aws-deployment.md#account-bootstrap, Standard D-05).
 
 ## Usage
 

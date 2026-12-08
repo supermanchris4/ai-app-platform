@@ -3,7 +3,7 @@
 The API accepts only access tokens the internal issuer issued for the application's own
 registration, validated for signature (RS256), issuer, audience, expiry and not-before on every
 request. A token with `scp` is delegated: it must include AUTH_USER_SCOPE, and its actor is a person.
-A token without `scp` is app-only: it must carry at least one role, and its actor is a system.
+A token without `scp` is app-only: its `roles` claim must carry at least one permission, and its actor is a system.
 """
 
 import logging
@@ -46,7 +46,7 @@ def validate_bearer_token(token: str, providers: Providers, settings: PlatformSe
     if not isinstance(subject, str) or not subject or not isinstance(roles, list):
         logger.info("Bearer token refused", extra={"reason": "missing subject or malformed roles"})
         raise AuthenticationError("invalid token")
-    role_set = frozenset(role for role in roles if isinstance(role, str))  # pyright: ignore[reportUnknownVariableType]
+    permissions = frozenset(role for role in roles if isinstance(role, str))  # pyright: ignore[reportUnknownVariableType]
 
     scopes = claims.get("scp")
     if scopes is not None:
@@ -55,7 +55,7 @@ def validate_bearer_token(token: str, providers: Providers, settings: PlatformSe
             raise AuthenticationError("invalid token")
         actor_type = ActorType.INTERNAL
     else:
-        if not role_set:
+        if not permissions:
             logger.info("Bearer token refused", extra={"reason": "app-only token without roles"})
             raise AuthenticationError("invalid token")
         actor_type = ActorType.SYSTEM
@@ -65,7 +65,7 @@ def validate_bearer_token(token: str, providers: Providers, settings: PlatformSe
         subject=subject,
         actor_type=actor_type,
         provider=provider.name,
-        roles=role_set,
+        permissions=permissions,
         display_name=claims.get("name") if isinstance(claims.get("name"), str) else None,
         client_id=client_id if isinstance(client_id, str) else None,
     )

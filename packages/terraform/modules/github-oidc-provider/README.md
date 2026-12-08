@@ -1,6 +1,6 @@
 # github-oidc-provider
 
-The account's GitHub Actions OIDC provider, which lets workflows assume roles with short-lived tokens instead of stored keys. An account can hold only one, so the caller creates it only where none exists (the template's 12-aws-deployment.md#account-bootstrap).
+This module creates the account's GitHub Actions OIDC provider, which lets workflows assume roles with short-lived tokens instead of stored keys. An account can hold only one, so the caller creates it only where none exists (the template's 12-aws-deployment.md#account-bootstrap).
 
 ## Usage
 
