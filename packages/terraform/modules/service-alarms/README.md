@@ -1,6 +1,6 @@
 # service-alarms
 
-The alarms for a web service on ECS behind a load balancer (the template's 12-aws-deployment.md#monitoring), from AWS's recommended set: fewer running tasks than wanted, sustained CPU or memory use, server errors and slow responses. Each notifies the topic when it fires and when it clears.
+This module creates the alarms for a web service on ECS behind a load balancer (the template's 12-aws-deployment.md#monitoring), from AWS's recommended set: fewer running tasks than wanted, sustained CPU or memory use, server errors and slow responses. Each notifies the topic when it fires and when it clears.
 
 ## Usage
 

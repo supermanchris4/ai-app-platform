@@ -1,6 +1,6 @@
 # ecs-service
 
-A Fargate service behind a load balancer, spread across Availability Zones, with no public IP addresses, and rolled back by the circuit breaker if a deployment fails. The pipeline owns the running task definition, so Terraform ignores later changes to it (the template's 12-aws-deployment.md#compute).
+This module creates a Fargate service behind a load balancer, spread across Availability Zones, with no public IP addresses, and rolled back by the circuit breaker if a deployment fails. The pipeline owns the running task definition, so Terraform ignores later changes to it (the template's 12-aws-deployment.md#compute).
 
 ## Usage
 

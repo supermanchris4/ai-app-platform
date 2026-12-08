@@ -64,7 +64,7 @@ def start(client: TestClient, return_to: str = "/records") -> tuple[SignInFlow, 
 
 
 def id_token_claims(flow: SignInFlow, **overrides: Any) -> dict[str, Any]:
-    claims = TEST_ISSUER.claims(["editor.write"], subject=PERSON, nonce=flow.nonce, name="Sam Editor")
+    claims = TEST_ISSUER.claims(["record.read"], subject=PERSON, nonce=flow.nonce, name="Sam Editor")
     claims.pop("scp", None)
     claims.update(overrides)
     return claims
@@ -146,7 +146,7 @@ class TestSignIn:
             select(AuthSession).where(AuthSession.token_hash == hash_cookie(session_cookie(response)))
         ).one()
         assert stored.subject == PERSON
-        assert stored.roles == ["editor.write"]
+        assert stored.permissions == ["record.read"]
         assert stored.display_name == "Sam Editor"
 
         exchange = token_endpoint.requests[0]
@@ -163,7 +163,7 @@ class TestSignIn:
         body = client.get("/api/auth/session", headers={"Cookie": f"__Host-session={cookie}"}).json()
         assert body["display_name"] == "Sam Editor"
         assert body["actor_type"] == "internal"
-        assert body["roles"] == ["editor.write"]
+        assert body["permissions"] == ["record.read"]
         assert len(body["csrf_token"]) > 20
 
     @pytest.mark.parametrize(
@@ -258,7 +258,7 @@ class TestSessions:
         assert client.get("/api/auth/session", headers=auth_headers).status_code == 401
 
     def test_a_session_reaches_the_api(self, client: TestClient, signed_in: Any) -> None:
-        assert client.get("/api/v1/records", headers=signed_in(["editor.write"])).status_code == 200
+        assert client.get("/api/v1/records", headers=signed_in(["record.read"])).status_code == 200
 
     def test_an_unknown_cookie_is_401(self, client: TestClient) -> None:
         response = client.get("/api/v1/records", headers={"Cookie": "__Host-session=unknown"})
@@ -274,7 +274,7 @@ class TestSessions:
     def test_an_ended_session_is_401(
         self, client: TestClient, signed_in: Any, db_session: Session, changes: dict[str, datetime]
     ) -> None:
-        headers = signed_in(["editor.write"])
+        headers = signed_in(["record.read"])
         stored = db_session.scalars(select(AuthSession).order_by(AuthSession.created_at.desc())).first()
         assert stored is not None
         for name, value in changes.items():
@@ -283,7 +283,7 @@ class TestSessions:
         assert client.get("/api/v1/records", headers=headers).status_code == 401
 
     def test_logout_ends_the_session(self, client: TestClient, signed_in: Any) -> None:
-        headers = signed_in(["editor.write"])
+        headers = signed_in(["record.read"])
 
         response = client.post("/api/auth/logout", headers=headers)
 
@@ -293,7 +293,7 @@ class TestSessions:
         assert client.get("/api/auth/session", headers=headers).status_code == 401
 
     def test_logout_needs_the_csrf_token(self, client: TestClient, signed_in: Any) -> None:
-        headers = signed_in(["editor.write"])
+        headers = signed_in(["record.read"])
         response = client.post("/api/auth/logout", headers={**headers, "X-CSRF-Token": "wrong"})
         assert response.status_code == 403
         assert client.get("/api/auth/session", headers=headers).status_code == 200
@@ -303,7 +303,7 @@ class TestCrossSiteRequestForgery:
     """State-changing requests with the session cookie need the token and a matching Origin."""
 
     def test_with_both_the_request_passes_the_check(self, client: TestClient, signed_in: Any) -> None:
-        response = client.post("/api/v1/records", headers=signed_in(["admin.write"]), json={})
+        response = client.post("/api/v1/records", headers=signed_in(["record.write"]), json={})
         assert response.status_code not in (401, 403)
 
     @pytest.mark.parametrize(
@@ -316,14 +316,14 @@ class TestCrossSiteRequestForgery:
         ],
     )
     def test_without_either_it_is_403(self, client: TestClient, signed_in: Any, change: dict[str, Any]) -> None:
-        headers = {**signed_in(["admin.write"]), **change}
+        headers = {**signed_in(["record.write"]), **change}
         headers = {name: value for name, value in headers.items() if value is not None}
         response = client.post("/api/v1/records", headers=headers, json={})
         assert response.status_code == 403
         assert response.json()["error"]["message"] == "Not permitted"
 
     def test_reads_need_no_token(self, client: TestClient, signed_in: Any) -> None:
-        headers = {"Cookie": signed_in(["editor.write"])["Cookie"]}
+        headers = {"Cookie": signed_in(["record.read"])["Cookie"]}
         assert client.get("/api/v1/records", headers=headers).status_code == 200
 
     def test_bearer_callers_need_no_token(self, client: TestClient, auth_headers: dict[str, str]) -> None:
@@ -349,12 +349,12 @@ class TestActorTypes:
         return record.actor_type, record.actor_id
 
     def test_a_delegated_token_is_recorded_as_internal(self, client: TestClient, db_session: Session) -> None:
-        headers = {"Authorization": f"Bearer {TEST_ISSUER(['admin.write'], delegated=True, subject='person-a')}"}
+        headers = {"Authorization": f"Bearer {TEST_ISSUER(['record.write'], delegated=True, subject='person-a')}"}
         entity_id = self.create_record(client, headers, "actorTypeDelegated")
         assert self.actor_of(db_session, entity_id) == ("internal", "person-a")
 
     def test_a_session_is_recorded_as_internal(self, client: TestClient, signed_in: Any, db_session: Session) -> None:
-        entity_id = self.create_record(client, signed_in(["admin.write"], subject="person-b"), "actorTypeSession")
+        entity_id = self.create_record(client, signed_in(["record.write"], subject="person-b"), "actorTypeSession")
         assert self.actor_of(db_session, entity_id) == ("internal", "person-b")
 
 
@@ -376,7 +376,7 @@ class TestAfterAuthentication:
         return calls
 
     def test_it_sees_each_caller(self, client: TestClient, hook: list[str]) -> None:
-        headers = {"Authorization": f"Bearer {TEST_ISSUER(['editor.write'], delegated=True, subject='person-c')}"}
+        headers = {"Authorization": f"Bearer {TEST_ISSUER(['record.read'], delegated=True, subject='person-c')}"}
         assert client.get("/api/v1/records", headers=headers).status_code == 200
         assert hook == ["person-c"]
 
@@ -385,5 +385,5 @@ class TestAfterAuthentication:
         assert hook == []
 
     def test_it_can_refuse_the_request(self, client: TestClient, hook: list[str]) -> None:
-        headers = {"Authorization": f"Bearer {TEST_ISSUER(['editor.write'], delegated=True, subject='refused')}"}
+        headers = {"Authorization": f"Bearer {TEST_ISSUER(['record.read'], delegated=True, subject='refused')}"}
         assert client.get("/api/v1/records", headers=headers).status_code == 403

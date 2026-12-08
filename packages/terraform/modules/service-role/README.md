@@ -1,6 +1,6 @@
 # service-role
 
-A role an AWS service assumes, such as an ECS task's execution or task role, under the permissions boundary.
+This module creates a role an AWS service assumes, such as an ECS task's execution or task role, under the permissions boundary.
 
 ## Usage
 

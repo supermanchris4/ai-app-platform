@@ -33,16 +33,16 @@ def validate(issuer: TestIssuer, token: str) -> Any:
     return validate_bearer_token(token, Providers(internal=issuer.provider()), SETTINGS)
 
 
-def test_an_app_only_token_is_a_system_with_its_roles_and_client(issuer: TestIssuer) -> None:
+def test_an_app_only_token_is_a_system_with_its_permissions_and_client(issuer: TestIssuer) -> None:
     caller = validate(issuer, issuer(["system.write"], client_id="billing", subject="billing-app"))
     assert caller.actor_type == ActorType.SYSTEM
-    assert caller.roles == frozenset({"system.write"})
+    assert caller.permissions == frozenset({"system.write"})
     assert caller.subject == "billing-app"
     assert caller.client_id == "billing"
 
 
 def test_a_delegated_token_is_a_person(issuer: TestIssuer) -> None:
-    caller = validate(issuer, issuer(["editor.write"], delegated=True))
+    caller = validate(issuer, issuer(["record.write"], delegated=True))
     assert caller.actor_type == ActorType.INTERNAL
     assert caller.display_name == "Test Person"
 
@@ -90,7 +90,7 @@ def test_a_small_clock_difference_is_allowed(issuer: TestIssuer) -> None:
 
 def test_a_delegated_token_needs_the_user_scope(issuer: TestIssuer) -> None:
     with pytest.raises(AuthenticationError):
-        validate(issuer, issuer(["editor.write"], delegated=True, scp="other_scope"))
+        validate(issuer, issuer(["record.write"], delegated=True, scp="other_scope"))
 
 
 def test_a_token_signed_by_another_key_is_refused(issuer: TestIssuer) -> None:

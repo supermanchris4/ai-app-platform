@@ -238,7 +238,7 @@ def finish_sign_in(
         subject=subject,
         actor_type=ActorType.INTERNAL,
         provider=provider.name,
-        roles=frozenset(role for role in roles if isinstance(role, str)),  # pyright: ignore[reportUnknownVariableType]
+        permissions=frozenset(role for role in roles if isinstance(role, str)),  # pyright: ignore[reportUnknownVariableType]
         display_name=name if isinstance(name, str) else None,
     )
 

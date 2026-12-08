@@ -3,8 +3,9 @@
 # application, and takes its values as inputs.
 #
 # With `postgres-image` set, a PostgreSQL container is started first and prepared by running
-# `postgres-setup-sql` as its superuser, and TEST_DATABASE_URL points the tests at
-# `{database-prefix}_test` as `{database-prefix}_migrator`.
+# `postgres-setup-sql` as its superuser. TEST_DATABASE_URL points the tests at
+# `{database-prefix}_test` as `{database-prefix}_migrator`, and TEST_RUNTIME_DATABASE_URL at the
+# same database as `{database-prefix}_runtime`.
 name: Python checks
 
 on:
@@ -83,6 +84,7 @@ jobs:
             --set prefix="$PREFIX" --set migrator_password=ci-only-throwaway \
             --set runtime_password=ci-only-throwaway < "$SETUP_SQL"
           echo "TEST_DATABASE_URL=postgresql+psycopg://${PREFIX}_migrator:ci-only-throwaway@localhost:5432/${PREFIX}_test" >> "$GITHUB_ENV"
+          echo "TEST_RUNTIME_DATABASE_URL=postgresql+psycopg://${PREFIX}_runtime:ci-only-throwaway@localhost:5432/${PREFIX}_test" >> "$GITHUB_ENV"
 
       - name: Tests
         env:

@@ -1,6 +1,6 @@
 """Who is calling: the authentication context and actor types (specs/20-api-scaffold.md#actor-types)."""
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -18,7 +18,7 @@ class AuthenticationError(Exception):
 
 
 class AccessDeniedError(Exception):
-    """Authenticated, but a role or the cross-site request forgery check is missing. Returned as 403."""
+    """Authenticated, but a permission or the cross-site request forgery check is missing. Returned as 403."""
 
 
 @dataclass(frozen=True)
@@ -28,14 +28,12 @@ class AuthContext:
     subject: str
     actor_type: ActorType
     provider: str
-    roles: frozenset[str]
+    # The permissions the caller holds, from the token's `roles` claim (Entra ID app roles).
+    permissions: frozenset[str]
     display_name: str | None = None
     # The calling client's ID for an app-only token (azp, or appid in v1 tokens); None for people.
     client_id: str | None = None
 
-    def holds_any(self, roles: Iterable[str]) -> bool:
-        return not self.roles.isdisjoint(roles)
-
-    def highest_role(self, precedence: Sequence[str]) -> str | None:
-        """The first role in `precedence` the caller holds, or None if it holds none of them."""
-        return next((role for role in precedence if role in self.roles), None)
+    def holds_any(self, permissions: Iterable[str]) -> bool:
+        """Whether the caller holds at least one of `permissions`."""
+        return not self.permissions.isdisjoint(permissions)

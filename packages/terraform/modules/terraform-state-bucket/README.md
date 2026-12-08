@@ -1,6 +1,6 @@
 # terraform-state-bucket
 
-The bucket holding Terraform state, with S3's native state locking (no DynamoDB table): versioned, encrypted, private and reachable only over TLS (the template's 12-aws-deployment.md#account-bootstrap). Access logging would need a second bucket (AWS-0089); CloudTrail records who changes state.
+This module creates the bucket holding Terraform state, with S3's native state locking (no DynamoDB table): versioned, encrypted, private and reachable only over TLS (the template's 12-aws-deployment.md#account-bootstrap). Access logging would need a second bucket (AWS-0089); CloudTrail records who changes state.
 
 ## Usage
 

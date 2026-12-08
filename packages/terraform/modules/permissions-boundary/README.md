@@ -1,6 +1,6 @@
 # permissions-boundary
 
-A permissions boundary for every role an application's pipelines create or use. It allows the listed services, and IAM only to manage the application's own roles, each of which must carry this same boundary; nothing under it can remove or change the boundary, or change the protected roles. The policy document is also the deploy role's own permissions (see outputs).
+This module creates a permissions boundary for every role an application's pipelines create or use. It allows the listed services, and IAM only to manage the application's own roles, each of which must carry this same boundary; nothing under it can remove or change the boundary, or change the protected roles. The policy document is also the deploy role's own permissions (see outputs).
 
 ## Usage
 

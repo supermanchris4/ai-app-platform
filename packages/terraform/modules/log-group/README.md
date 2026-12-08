@@ -1,6 +1,6 @@
 # log-group
 
-A CloudWatch log group with a retention period. A customer-managed key is optional (AWS-0017); without one, CloudWatch encrypts logs with its own key.
+This module creates a CloudWatch log group with a retention period. A customer-managed key is optional (AWS-0017); without one, CloudWatch encrypts logs with its own key.
 
 ## Usage
 

@@ -2,6 +2,44 @@
 
 Each version's changes that an application would notice. A breaking change is a new major version.
 
+## 0.9.0
+
+- A save whose version check matches no row (SQLAlchemy's `StaleDataError`) answers 409 `CONFLICT` with the message "The record has changed since it was loaded. Reload it and try again.", where it answered 500 `INTERNAL_ERROR`. `install_error_handlers` registers the handler as a backstop: an application that turns the error into its own `ConflictError`, or registers its own handler for it after `install_error_handlers`, keeps its own response.
+
+## 0.8.0
+
+- A wait for a lock is limited. Every connection starts with PostgreSQL's `lock_timeout` set from the new setting `DATABASE_LOCK_TIMEOUT_SECONDS`, which defaults to 5 and must be positive. A wait that lasts longer ends with SQLSTATE 55P03. Before, a wait lasted as long as the lock was held.
+- A request the database asks to be made again answers 409 with the code `RETRY` and the message "The record is being changed by someone else. Try again.", where it answered 500 `INTERNAL_ERROR`. That covers a deadlock (40P01), an expired lock wait (55P03) and a serialisation failure (40001). `install_error_handlers` registers the handler, and logs each one as a warning with its SQLSTATE, without the database's message. Any other database error is still a 500.
+
+## 0.7.0
+
+- Roles are called permissions, as the template's 50-auth.md now names them, and the names an application uses change with it:
+  - `require_role` is `require_permission`, in `ai_app_platform.auth.permissions` (formerly `auth.roles`). It still passes when the caller holds any one of the permissions listed. A route that needs two permissions, such as one to change records and one to read them, declares a `require_permission` for each.
+  - `AuthContext.roles` is `AuthContext.permissions`, and `AuthSession.roles` is `AuthSession.permissions`. The `auth_sessions` column keeps its name, so no migration is needed.
+  - `GET /api/auth/session` returns `permissions` instead of `roles`. The web platform package 0.2.0 reads it.
+  - `TestIssuer` takes `permissions`. Tokens still carry them in the `roles` claim, as Entra ID does.
+- `AuthContext.highest_role` is removed. It ranked roles by precedence, which the template's rule that no permission is assumed from another does not allow, and no specification used it.
+
+## 0.6.0
+
+- `ai_app_platform.schemas.DecimalString` is new: a decimal value that travels in JSON as a string, so no digit is lost to a float (the template's 21-api.md, Decimal values). FastAPI reads a JSON number as a float, which cut a value such as `123456789012.1234567891` to `123456789012.12346` without an error. A field is `Annotated[Decimal, DecimalString(max_digits=..., decimal_places=..., ge=... or gt=..., le=... or lt=...)]`, and a definition without its digits, its decimal places or both bounds is refused. A request that sends the value as a JSON number, or as text with an exponent, a sign other than `-`, or too many digits, is refused with 400. Responses write it as plain decimal text, and the OpenAPI document describes it as a string with the `decimal` format and a pattern. The package now declares `pydantic-core`, which it imports for the type; `pydantic` already pins its version.
+
+## 0.5.1
+
+- Audit records added in one transaction are inserted in batches of up to 1,000 rows a statement, rather than one statement each. `AuditRecord.id` is generated in Python as well as by the database and is SQLAlchemy's insert sentinel. Inserting 1,000 audit records took about 5 seconds locally and now takes under one. The table is unchanged, so no migration is needed.
+
+## 0.5.0
+
+- `grant_runtime` takes an `access` argument, a `RuntimeAccess`: `READ_WRITE` (the default), `APPEND_ONLY` for records that are added but never changed, or `READ_ONLY` for records only migrations write, such as versions of rule configuration. The database then refuses a change the runtime user may not make. `audit_records` stays append-only whatever is asked. `grant_runtime` now revokes the runtime user's earlier grant before it grants, so a later migration changes a table's access by calling it again, and that migration's downgrade by calling it with the earlier access.
+
+## 0.4.0
+
+- `ai_app_platform.semgrep` is new: Semgrep rules for the application's API, held with the package so they change with its version. `RULES` is the folder that holds them. The first, `filter-in-the-database`, reports rows loaded and then filtered, counted, sorted or picked in Python rather than in the query (the template's 99-generation-rules.md, Layers). The `security-checks` workflow runs them when given the API's directory (workflows 0.4.0). A finding that is right in context is marked with `# nosemgrep: filter-in-the-database` and the reason.
+
+## 0.3.1
+
+- `ai_app_platform.traceability` skips fenced code blocks in specifications, so the `Requirements:` lines and headings in a template's example sections are no longer reported as sections that name no requirement.
+
 ## 0.3.0
 
 - `add_platform_change_stamps` is new: version 2 of the platform's tables, giving `audit_records` an `updated_at` column, as every table has one (the template's NFR-DAT-01). An audit record never changes, so the helper sets `updated_at` to `created_at`. An application calls it from a new migration, and drops it in that migration's downgrade with `drop_platform_change_stamps`; a new application's first migration calls it after `create_platform_tables`. `AuditRecord` has the column, so the application's schema drift check fails until the migration is added.

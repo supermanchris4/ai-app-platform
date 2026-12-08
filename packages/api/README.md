@@ -1,6 +1,6 @@
 # ai-app-platform: the API platform
 
-The platform code every FastAPI application built from the AI application template needs, as one Python package, `ai_app_platform`. It implements the template's `20-api-scaffold.md`, `31-audit.md` and `50-auth.md`, and imports nothing of any application's.
+This folder holds the platform code every FastAPI application built from the AI application template needs, released as one Python package, `ai_app_platform`. It implements the template's `20-api-scaffold.md`, `31-audit.md` and `50-auth.md`, and imports nothing of any application's.
 
 | Module | What it provides |
 |---|---|
@@ -8,14 +8,15 @@ The platform code every FastAPI application built from the AI application templa
 | `settings` | `PlatformSettings`, which the application's settings class extends, with the checks deployed environments need |
 | `database` | The declarative `Base` the application's models use, `create_database_engine`, and the Secrets Manager credential provider |
 | `dependencies` | `get_db`, `DbSession`, `authenticate` and `Auth` for FastAPI routes |
-| `auth` | Sign-in and access: OIDC providers, web sign-in, server-side sessions, CSRF checks, bearer tokens, `require_role` |
+| `auth` | Sign-in and access: OIDC providers, web sign-in, server-side sessions, CSRF checks, bearer tokens, `require_permission` |
 | `audit` | The `audit_records` model and `AuditService` |
 | `middleware` | Correlation and request IDs, request logging, unexpected errors |
 | `errors` | The error response shape, `error_body`, and `install_error_handlers` |
 | `routes` | `GET /api/health` (`routes.health`) and the `/api/auth/` sign-in endpoints (`routes.auth`) |
-| `schemas` | The error and pagination schemas |
-| `migrations` | `grant_runtime` and `revoke_runtime` for the runtime database user, and `create_platform_tables` for a new application's first migration |
+| `schemas` | The error and pagination schemas, and `DecimalString` for decimal values, which travel as strings |
+| `migrations` | `grant_runtime` (read and write, append-only or read-only, as `RuntimeAccess` names) and `revoke_runtime` for the runtime database user, and `create_platform_tables` for a new application's first migration |
 | `logging_config` | One JSON log formatter |
+| `semgrep` | Semgrep rules for the application's API, which the `security-checks` workflow runs at this package's version: `filter-in-the-database` (the template's 99-generation-rules.md, Layers) |
 | `testing` | `TestIssuer`, a key pair an application's tests sign tokens with |
 
 ## Installing it

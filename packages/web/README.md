@@ -1,12 +1,12 @@
 # ai-app-platform: the web platform
 
-The platform code every React web interface built from the AI application template needs, as one npm package, `@{platform-owner}/ai-app-platform-web`. It implements the browser's side of the template's `40-ui.md` and `50-auth.md`, and imports nothing of any application's.
+This folder holds the platform code every React web interface built from the AI application template needs, released as one npm package, `@{platform-owner}/ai-app-platform-web`. It implements the browser's side of the template's `40-ui.md` and `50-auth.md`, and imports nothing of any application's.
 
 | Export                                                                  | What it provides                                                                                                                                                                                                                                   |
 | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `platformFetch`, `apiRequest`, `ApiError`, `setCsrfToken`               | The API client: a correlation ID on every request, the CSRF token on state-changing ones, the session cookie, revalidated responses, and sign-in again on a 401. `platformFetch` is the `fetch` to give a generated client such as `openapi-fetch` |
 | `SessionProvider`, `useSession`, `SessionContext`, `signOut`, `Session` | Reads who is signed in when the app starts, and ends the session                                                                                                                                                                                   |
-| `RequireRoles`                                                          | Shows content only to a person holding one of the roles; the API still decides what is allowed                                                                                                                                                     |
+| `RequirePermission`                                                     | Shows content only to a person holding one of the permissions; the API still decides what is allowed                                                                                                                                               |
 | `navigation`, `signIn`, `signInAddress`                                 | Full-page navigation to the API's sign-in endpoint. Tests replace `navigation.assign`                                                                                                                                                              |
 | `ErrorNotice`                                                           | An error with the API's message and the correlation ID for support                                                                                                                                                                                 |
 | `EnvironmentBanner`, `loadConfig`, `AppConfig`                          | The environment's name on every page except production, from the deployed `config.json`                                                                                                                                                            |
@@ -66,7 +66,7 @@ An application:
 
 1. Wraps its routes in `SessionProvider`, and shows `EnvironmentBanner` with the environment from `loadConfig()`.
 2. Calls the API through `platformFetch` or `apiRequest`, never `fetch` directly.
-3. Styles the components with Tailwind CSS. The components use the template's theme colours (`accent`, `destructive`, `muted-foreground`), and the application's Tailwind `content` setting includes `node_modules/@{platform-owner}/ai-app-platform-web/dist/**/*.js`, so their classes are generated.
+3. Styles the components with Tailwind CSS. The components use the template's theme colours (`accent`, `destructive`, `muted-foreground`), and the application's stylesheet adds `node_modules/@{platform-owner}/ai-app-platform-web/dist/**/*.js` to Tailwind CSS 4's sources with an `@source` directive, so their classes are generated.
 
 ## Developing
 

@@ -1,6 +1,6 @@
 # ecs-cluster
 
-An ECS cluster with Container Insights, for the service, one-off tasks and scheduled jobs.
+This module creates an ECS cluster with Container Insights, for the service, one-off tasks and scheduled jobs.
 
 ## Usage
 

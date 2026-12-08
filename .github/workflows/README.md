@@ -1,6 +1,6 @@
 # ai-app-platform: the reusable workflows
 
-The GitHub Actions workflows an application's pipelines call, for the pull request checks, the Terraform checks, plan and apply, and the application's build and deployment, as the template's `13-delivery-pipeline.md` specifies. Each holds nothing of one application and takes its values as inputs. The application keeps only the workflows that call them: its `ci.yml`, its infrastructure plan and apply, and its deployment.
+This folder holds the GitHub Actions workflows an application's pipelines call, for the pull request checks, the Terraform checks, plan and apply, and the application's build and deployment, as the template's `13-delivery-pipeline.md` specifies. Each holds nothing of one application and takes its values as inputs. The application keeps only the workflows that call them: its `ci.yml`, its infrastructure plan and apply, and its deployment.
 
 The other files here, `ci.yml` and `release.yml`, are this repository's own pipelines, which call the same workflows.
 
@@ -60,7 +60,7 @@ A job that calls a reusable workflow cannot name a GitHub Environment itself, so
 
 ### python-checks
 
-Checks a Python project managed by uv: Ruff lint and format check, Pyright, and its tests (the template's 13-delivery-pipeline.md).
+This workflow checks a Python project managed by uv: Ruff lint and format check, Pyright, and its tests (the template's 13-delivery-pipeline.md).
 
 **Caller grants:** `contents: read`.
 
@@ -75,7 +75,7 @@ Checks a Python project managed by uv: Ruff lint and format check, Pyright, and 
 
 ### web-checks
 
-Checks a Node web interface: lint and format check, type check, unit tests and build, then its end-to-end journeys and accessibility checks against a stack started on the runner (the template's 13-delivery-pipeline.md).
+This workflow checks a Node web interface: lint and format check, type check, unit tests and build, then its end-to-end journeys and accessibility checks against a stack started on the runner (the template's 13-delivery-pipeline.md).
 
 **Caller grants:** `contents: read`, `packages: read`.
 
@@ -93,7 +93,7 @@ Checks a Node web interface: lint and format check, type check, unit tests and b
 
 ### contract-check
 
-Fails when the OpenAPI document generated from the API differs from the one committed beside the web client, or the client's generated types differ from that document (the template's 13-delivery-pipeline.md).
+This workflow fails when the OpenAPI document generated from the API differs from the one committed beside the web client, or the client's generated types differ from that document (the template's 13-delivery-pipeline.md).
 
 **Caller grants:** `contents: read`, `packages: read`.
 
@@ -107,7 +107,7 @@ Fails when the OpenAPI document generated from the API differs from the one comm
 
 ### traceability-check
 
-Fails when a requirement ID that a specification section or a test cites is not a requirement, when a test names no requirement it verifies, or when the committed requirements trace report is not current (the template's 13-delivery-pipeline.md). It runs `python -m ai_app_platform.traceability` from the API platform package at the version the API's `uv.lock` pins, so the API must use version 0.2.0 or later. `--write` regenerates the report locally.
+This workflow fails when a requirement ID that a specification section or a test cites is not a requirement, when a test names no requirement it verifies, or when the committed requirements trace report is not current (the template's 13-delivery-pipeline.md). It runs `python -m ai_app_platform.traceability` from the API platform package at the version the API's `uv.lock` pins, so the API must use version 0.2.0 or later. `--write` regenerates the report locally.
 
 **Caller grants:** `contents: read`.
 
@@ -119,7 +119,7 @@ Fails when a requirement ID that a specification section or a test cites is not 
 
 ### image-checks
 
-Builds a container image and, when asked, scans it with Trivy, failing on high or critical vulnerabilities that have a fix (the template's 13-delivery-pipeline.md).
+This workflow builds a container image and, when asked, scans it with Trivy, failing on high or critical vulnerabilities that have a fix (the template's 13-delivery-pipeline.md).
 
 **Caller grants:** `contents: read`.
 
@@ -133,7 +133,7 @@ Builds a container image and, when asked, scans it with Trivy, failing on high o
 
 ### security-checks
 
-Secret, code and dependency scanning with open-source tools, run from their images pinned by digest (the template's 13-delivery-pipeline.md).
+This workflow runs secret, code and dependency scans with open-source tools, from their images pinned by digest (the template's 13-delivery-pipeline.md).
 
 **Caller grants:** `contents: read`.
 
@@ -141,6 +141,7 @@ Secret, code and dependency scanning with open-source tools, run from their imag
 |---|---|---|---|
 | `lockfiles` | No |  | The lock files to scan for known vulnerabilities, one per line, from the repository root; empty to skip |
 | `semgrep-config` | No | `p/default` | The Semgrep rulesets, separated by spaces |
+| `api-directory` | No |  | The API's directory, holding the `uv.lock` that pins the API platform package. When set, the package's Semgrep rules (`ai_app_platform.semgrep`) are run too, at the pinned version |
 | `gitleaks-image` | No | pinned image | The gitleaks image, pinned by digest |
 | `semgrep-image` | No | pinned image | The Semgrep image, pinned by digest |
 | `osv-scanner-image` | No | pinned image | The OSV-Scanner image, pinned by digest |
@@ -148,7 +149,7 @@ Secret, code and dependency scanning with open-source tools, run from their imag
 
 ### terraform-checks
 
-Checks Terraform: format, validation and tests with mocked providers for each configuration, then Trivy's misconfiguration scan (the template's 13-delivery-pipeline.md). The scan leaves out the modules Terraform downloaded into `.terraform`, which are this repository's and scanned in its own checks. Nothing is planned against or applied to an AWS account, and no credentials are used.
+This workflow checks Terraform: format, validation and tests with mocked providers for each configuration, then Trivy's misconfiguration scan (the template's 13-delivery-pipeline.md). The scan leaves out the modules Terraform downloaded into `.terraform`, which are this repository's and scanned in its own checks. Nothing is planned against or applied to an AWS account, and no credentials are used.
 
 **Caller grants:** `contents: read`.
 
@@ -164,7 +165,7 @@ Checks Terraform: format, validation and tests with mocked providers for each co
 
 ### terraform-plan
 
-Plans a Terraform configuration for one environment with a read-only role, and posts the plan to the pull request (the template's 13-delivery-pipeline.md). The state lock is not taken, so the role needs only to read.
+This workflow plans a Terraform configuration for one environment with a read-only role, and posts the plan to the pull request (the template's 13-delivery-pipeline.md). The state lock is not taken, so the role needs only to read.
 
 **Caller grants:** `contents: read`, `id-token: write`, `pull-requests: write`.
 
@@ -183,7 +184,7 @@ Plans a Terraform configuration for one environment with a read-only role, and p
 
 ### terraform-apply
 
-Applies a Terraform configuration to one environment with the deploy role (the template's 13-delivery-pipeline.md). The plan applied is the one shown in the log, made in the same job.
+This workflow applies a Terraform configuration to one environment with the deploy role (the template's 13-delivery-pipeline.md). The plan applied is the one shown in the log, made in the same job.
 
 **Caller grants:** `contents: read`, `id-token: write`.
 
@@ -202,7 +203,7 @@ Applies a Terraform configuration to one environment with the deploy role (the t
 
 ### build-application
 
-Builds the application once (the template's 13-delivery-pipeline.md): the API image, tagged with the commit SHA and pushed to the first environment's repository, and the web build. Both are kept as one artifact, "release", which every later deployment of this build uses: the web build, and image.txt naming the image by digest.
+This workflow builds the application once (the template's 13-delivery-pipeline.md): the API image, tagged with the commit SHA and pushed to the first environment's repository, and the web build. Both are kept as one artifact, "release", which every later deployment of this build uses: the web build, and image.txt naming the image by digest.
 
 **Caller grants:** `contents: read`, `id-token: write`, `packages: read`.
 
@@ -228,7 +229,7 @@ Builds the application once (the template's 13-delivery-pipeline.md): the API im
 
 ### deploy-application
 
-Deploys a build to one environment (the template's 13-delivery-pipeline.md): copies the image into the environment's repository if it is not there, registers new revisions of every task definition with the image and the application's settings, initialises the database users and runs the migrations, updates the API service, uploads the web build, and checks the health endpoint through CloudFront.
+This workflow deploys a build to one environment (the template's 13-delivery-pipeline.md): copies the image into the environment's repository if it is not there, registers new revisions of every task definition with the image and the application's settings, initialises the database users and runs the migrations, updates the API service, uploads the web build, and checks the health endpoint through CloudFront.
 
 **Caller grants:** `actions: read`, `contents: read`, `id-token: write`.
 
@@ -248,7 +249,7 @@ Deploys a build to one environment (the template's 13-delivery-pipeline.md): cop
 
 ### workflow-checks
 
-Checks GitHub Actions workflows with actionlint: syntax, expressions, inputs and outputs of reusable workflows, permissions, and the shell in each run step, with shellcheck. Run from its image pinned by digest.
+This workflow checks GitHub Actions workflows with actionlint: syntax, expressions, inputs and outputs of reusable workflows, permissions, and the shell in each run step, with shellcheck. Run from its image pinned by digest.
 
 **Caller grants:** `contents: read`.
 

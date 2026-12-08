@@ -7,7 +7,8 @@ import { navigation } from "./navigation";
 export interface Session {
   displayName: string | null;
   actorType: string;
-  roles: string[];
+  /** The permissions the person holds, from their `roles` claim (Entra ID app roles). */
+  permissions: string[];
 }
 
 export const SessionContext = createContext<Session | null>(null);

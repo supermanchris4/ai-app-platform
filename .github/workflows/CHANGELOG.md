@@ -2,6 +2,14 @@
 
 Each version's changes to the reusable workflows that an application would notice. A breaking change is a new major version.
 
+## 0.5.0
+
+- `python-checks` also sets `TEST_RUNTIME_DATABASE_URL` when `postgres-image` is set: the same test database as `TEST_DATABASE_URL`, as `{database-prefix}_runtime`. An application's tests run through it with the API's privileges. A caller whose tests do not read it is unchanged.
+
+## 0.4.0
+
+- `security-checks` takes a new optional input, `api-directory`. When it is set, the Code job installs the API from its lock file and runs the API platform package's Semgrep rules (`ai_app_platform.semgrep`, API 0.4.0) alongside `semgrep-config`, so every application gets the rules at the version it pins. A caller that does not set it is unchanged.
+
 ## 0.3.2
 
 - `terraform-checks` leaves the modules Terraform downloaded into `.terraform` out of Trivy's misconfiguration scan (`--tf-exclude-downloaded-modules`). An application's modules are this repository's, scanned in its own checks; through a downloaded git source Trivy ignored their `#trivy:ignore` comments and failed on the reviewed exceptions in `permissions-boundary`. The scan still covers the application's own Terraform.
