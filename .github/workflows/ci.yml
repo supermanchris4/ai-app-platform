@@ -1,6 +1,7 @@
 # The pull request checks, required to pass before merge (the template's 13-delivery-pipeline.md).
 # Each package's checks join as the package is moved in. A check's name in the ruleset,
-# .github/rulesets/main.json, is "{job name} / {reusable workflow's job name}".
+# .github/rulesets/main.json, is "{job name} / {reusable workflow's job name}" for a job that calls a
+# reusable workflow, and the job's name for any other.
 name: CI
 
 on:
@@ -89,8 +90,41 @@ jobs:
       context: packages/mock-idp
       dockerfile: packages/mock-idp/Dockerfile
 
+  # The Terraform checks take about two minutes, mostly starting the AWS provider for each module, so a
+  # pull request that changes no Terraform skips them. A push to main always runs them.
+  terraform-changes:
+    name: Terraform changes
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      # A pull request's checkout is its merge commit, whose first parent is the base branch, so two
+      # commits are enough to list the files it changes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: List the changed files
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only HEAD^1 HEAD \
+            | grep -qE '^(packages/terraform/|\.github/workflows/(terraform-checks|ci)\.yml$)'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
   terraform:
     name: Terraform modules
+    needs: terraform-changes
+    if: needs.terraform-changes.outputs.changed == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/terraform-checks.yml
@@ -99,6 +133,29 @@ jobs:
       configurations: |
         packages/terraform/modules/*
       scan-path: packages/terraform
+
+  # The ruleset requires this rather than "Terraform modules / Checks": a skipped job that calls a
+  # reusable workflow reports no check under that name, so a required check on it would never arrive.
+  terraform-result:
+    name: Terraform modules result
+    needs: [terraform-changes, terraform]
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Pass if the checks passed or were not needed
+        env:
+          CHANGES: ${{ needs.terraform-changes.result }}
+          CHECKS: ${{ needs.terraform.result }}
+        run: |
+          if [ "$CHANGES" != success ]; then
+            echo "::error::Listing the changed files ended in $CHANGES"
+            exit 1
+          fi
+          case "$CHECKS" in
+            success | skipped) echo "Terraform modules: $CHECKS" ;;
+            *) echo "::error::Terraform modules ended in $CHECKS"; exit 1 ;;
+          esac
 
   workflows:
     name: Workflows
