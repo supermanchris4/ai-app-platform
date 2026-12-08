@@ -1,6 +1,6 @@
 # task-failure-alarm
 
-An alarm when a task of the given families fails: it stops with a non-zero exit code, or fails to start (Standard D-12). EventBridge writes each failure to a log group, which keeps a record of it, and a metric filter counts them for a CloudWatch alarm on the alarm topic.
+This module creates an alarm that fires when a task of the given families fails: it stops with a non-zero exit code, or fails to start (Standard D-12). EventBridge writes each failure to a log group, which keeps a record of it, and a metric filter counts them for a CloudWatch alarm on the alarm topic.
 
 ## Usage
 

@@ -1,5 +1,5 @@
 # The local mock identity provider (the template's 11-local-development.md). Never deployed.
-# Published to GitHub Container Registry (README); each application mounts its roles and
+# Published to GitHub Container Registry (README); each application mounts its permissions and
 # people file and sets MOCK_IDP_CONFIG to it (README).
 
 FROM ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d AS uv
@@ -9,7 +9,12 @@ COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev
+# On a network that re-signs encrypted traffic, a local build passes the machine's full certificate
+# bundle as the optional corporate_ca secret, as the template's API image does
+# (20-api-scaffold.md). The release build passes none. A secret mount is in no image layer.
+RUN --mount=type=secret,id=corporate_ca,required=false \
+    if [ -f /run/secrets/corporate_ca ]; then export SSL_CERT_FILE=/run/secrets/corporate_ca; fi \
+    && uv sync --frozen --no-dev
 
 FROM python:3.13-slim-bookworm@sha256:a5a7017efc5969e00ae2b91c8eb0631049a569652aa4ffc4501769049ae45c72
 # The release adds org.opencontainers.image.source, naming the repository it is built from.

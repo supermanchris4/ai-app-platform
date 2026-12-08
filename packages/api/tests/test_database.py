@@ -151,11 +151,11 @@ def settings(**overrides: Any) -> PlatformSettings:
 
 def test_verified_tls_uses_the_rds_bundle() -> None:
     url = database_url(settings(database_ssl_mode="verify-full", database_user=None, database_password=None))
-    assert url.query == {"sslmode": "verify-full", "sslrootcert": RDS_CA_BUNDLE}
+    assert url.query == {"sslmode": "verify-full", "sslrootcert": RDS_CA_BUNDLE, "options": "-c lock_timeout=5s"}
     assert url.username is None
 
 
 def test_local_connections_carry_the_local_credentials() -> None:
     url = database_url(settings(database_ssl_mode="disable", database_user="example_runtime", database_password="pw"))
-    assert url.query == {"sslmode": "disable"}
+    assert url.query == {"sslmode": "disable", "options": "-c lock_timeout=5s"}
     assert (url.username, url.password) == ("example_runtime", "pw")

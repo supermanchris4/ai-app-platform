@@ -89,14 +89,14 @@ def client(db_engine: Engine, db_session: Session) -> Generator[TestClient]:
     app.dependency_overrides.clear()
 
 
-def bearer(roles: list[str], *, delegated: bool) -> dict[str, str]:
-    return {"Authorization": f"Bearer {TEST_ISSUER(roles, delegated=delegated)}"}
+def bearer(permissions: list[str], *, delegated: bool) -> dict[str, str]:
+    return {"Authorization": f"Bearer {TEST_ISSUER(permissions, delegated=delegated)}"}
 
 
 @pytest.fixture
 def auth_headers() -> dict[str, str]:
     """An administrator calling with a delegated token."""
-    return bearer(["admin.write"], delegated=True)
+    return bearer(["record.write"], delegated=True)
 
 
 SignedIn = Callable[..., dict[str, str]]
@@ -108,12 +108,14 @@ def signed_in(db_session: Session) -> SignedIn:
     cross-site request forgery token and the matching Origin."""
     from tests.application import APP_ORIGIN, SETTINGS
 
-    def sign_in(roles: list[str], *, subject: str = TEST_SUBJECT, display_name: str = "Test Person") -> dict[str, str]:
+    def sign_in(
+        permissions: list[str], *, subject: str = TEST_SUBJECT, display_name: str = "Test Person"
+    ) -> dict[str, str]:
         caller = AuthContext(
             subject=subject,
             actor_type=ActorType.INTERNAL,
             provider="internal",
-            roles=frozenset(roles),
+            permissions=frozenset(permissions),
             display_name=display_name,
         )
         cookie_value, session = create_session(db_session, caller, SETTINGS)

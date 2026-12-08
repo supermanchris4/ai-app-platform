@@ -4,10 +4,13 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import Depends, FastAPI
+from fastapi.testclient import TestClient
 
 from ai_app_platform.auth.context import AccessDeniedError, ActorType, AuthContext
+from ai_app_platform.auth.permissions import require_permission
 from ai_app_platform.auth.providers import KEY_REFRESH_INTERVAL_SECONDS, Provider, UnknownSigningKeyError, discover
-from ai_app_platform.auth.roles import require_role
+from ai_app_platform.errors import install_error_handlers
 from ai_app_platform.testing import TestIssuer
 
 
@@ -70,21 +73,42 @@ def test_an_unknown_key_refreshes_the_keys_at_most_once_a_minute() -> None:
     assert len(fetches) == 2
 
 
-def caller(*roles: str) -> AuthContext:
-    return AuthContext(subject="s", actor_type=ActorType.INTERNAL, provider="internal", roles=frozenset(roles))
+def caller(*permissions: str) -> AuthContext:
+    return AuthContext(
+        subject="s", actor_type=ActorType.INTERNAL, provider="internal", permissions=frozenset(permissions)
+    )
 
 
-def test_the_highest_role_follows_the_precedence() -> None:
-    precedence = ("admin.write", "editor.write", "system.write", "system.read")
-    assert caller("system.read", "editor.write").highest_role(precedence) == "editor.write"
-    assert caller("other").highest_role(precedence) is None
-
-
-def test_require_role_accepts_any_listed_role_without_hierarchy() -> None:
+def test_require_permission_accepts_any_listed_permission_without_hierarchy() -> None:
     def authenticate() -> AuthContext:
         raise AssertionError("not called")
 
-    check = require_role(authenticate, "editor.write", "admin.write")
-    assert check(caller("editor.write")).roles == frozenset({"editor.write"})
+    check = require_permission(authenticate, "record.read", "account.view")
+    assert check(caller("account.view")).permissions == frozenset({"account.view"})
     with pytest.raises(AccessDeniedError):
-        check(caller("system.write"))
+        check(caller("record.write"))
+
+
+@pytest.mark.parametrize(
+    ("held", "status"),
+    [(("record.read", "record.write"), 200), (("record.write",), 403), (("record.read",), 403), ((), 403)],
+)
+def test_a_route_needing_two_permissions_declares_one_dependency_for_each(held: tuple[str, ...], status: int) -> None:
+    # 50-auth.md: an operation that changes records and returns them needs the write and the read permission.
+    def authenticate() -> AuthContext:
+        return caller(*held)
+
+    app = FastAPI()
+    install_error_handlers(app)
+
+    @app.post(
+        "/records",
+        dependencies=[
+            Depends(require_permission(authenticate, "record.write")),
+            Depends(require_permission(authenticate, "record.read")),
+        ],
+    )
+    def change() -> dict[str, str]:
+        return {"name": "changed"}
+
+    assert TestClient(app).post("/records").status_code == status

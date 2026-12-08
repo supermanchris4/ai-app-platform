@@ -14,6 +14,10 @@ on:
         description: The Semgrep rulesets, separated by spaces
         type: string
         default: p/default
+      api-directory:
+        description: The API's directory, holding the uv.lock that pins the API platform package, whose Semgrep rules are then run too; empty to skip them
+        type: string
+        default: ""
       gitleaks-image:
         description: The gitleaks image, pinned by digest
         type: string
@@ -60,15 +64,39 @@ jobs:
         with:
           persist-credentials: false
 
+      # The API platform package's rules, at the version the API's lock file pins (its ai_app_platform.semgrep).
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        if: inputs.api-directory != ''
+        with:
+          working-directory: ${{ inputs.api-directory }}
+          enable-cache: true
+          cache-dependency-glob: ${{ inputs.api-directory }}/uv.lock
+
+      - name: Take the API platform package's rules
+        if: inputs.api-directory != ''
+        env:
+          API_DIRECTORY: ${{ inputs.api-directory }}
+        run: |
+          uv sync --project "$API_DIRECTORY" --locked --no-dev
+          rules="$(uv run --project "$API_DIRECTORY" --no-sync python -c 'from ai_app_platform.semgrep import RULES; print(RULES)')"
+          mkdir -p "$RUNNER_TEMP/platform-rules"
+          cp "$rules"/*.yml "$RUNNER_TEMP/platform-rules/"
+
       # A finding that is not a risk is marked in the code with `nosemgrep` and the reason.
       - name: Semgrep
         env:
           SEMGREP_IMAGE: ${{ inputs.semgrep-image }}
           SEMGREP_CONFIG: ${{ inputs.semgrep-config }}
+          PLATFORM_RULES: ${{ inputs.api-directory != '' }}
         run: |
           configs=()
           for config in $SEMGREP_CONFIG; do configs+=(--config "$config"); done
-          docker run --rm --volume "$PWD:/src:ro" --workdir /src "$SEMGREP_IMAGE" \
+          volumes=(--volume "$PWD:/src:ro")
+          if [ "$PLATFORM_RULES" = true ]; then
+            volumes+=(--volume "$RUNNER_TEMP/platform-rules:/platform-rules:ro")
+            configs+=(--config /platform-rules)
+          fi
+          docker run --rm "${volumes[@]}" --workdir /src "$SEMGREP_IMAGE" \
             semgrep scan "${configs[@]}" --metrics=off --error
 
   dependencies:

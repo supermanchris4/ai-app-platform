@@ -1,6 +1,6 @@
 # scheduled-task
 
-A scheduled job: an EventBridge Scheduler schedule that runs a task definition's latest revision on Fargate, with a role allowed only to start that task (the template's 12-aws-deployment.md#scheduled-tasks).
+This module creates a scheduled job: an EventBridge Scheduler schedule that runs a task definition's latest revision on Fargate, with a role allowed only to start that task (the template's 12-aws-deployment.md#scheduled-tasks).
 
 ## Usage
 

@@ -7,7 +7,7 @@ import { SessionContext, type Session } from "./session";
 interface SessionResponse {
   display_name: string | null;
   actor_type: string;
-  roles: string[];
+  permissions: string[];
   csrf_token: string;
 }
 
@@ -32,7 +32,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           session: {
             displayName: response.display_name,
             actorType: response.actor_type,
-            roles: response.roles,
+            permissions: response.permissions,
           },
         });
       },

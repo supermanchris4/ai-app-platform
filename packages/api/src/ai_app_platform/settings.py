@@ -44,6 +44,7 @@ class PlatformSettings(BaseSettings):
     database_user: str | None = None
     database_password: SecretStr | None = None
     database_credentials_cache_seconds: PositiveInt = 300
+    database_lock_timeout_seconds: PositiveInt = 5
 
     @field_validator("auth_allowed_issuer_hosts", mode="before")
     @classmethod

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repository is
 
-The shared platform code for applications built from the AI application template (`ai-app-template`), following the AI application standard (`ai-app-standard`), released as versioned packages (see `README.md`). The work is planned in the standard's work plan, Epic E03, and tracked in its `work/tracker.md`.
+This repository holds the shared platform code for applications built from the AI application template (`ai-app-template`), following the AI application standard (`ai-app-standard`), released as versioned packages (see `README.md`). The work is planned in the standard's work plan, Epic E03, and tracked in its `work/tracker.md`.
 
 The template's specifications are the source of truth for what each package does. Each package says which specifications it implements; its tests show they are met.
 
@@ -12,6 +12,8 @@ The template's specifications are the source of truth for what each package does
 
 - **No application code.** No package imports, names or assumes any application's code, domain, roles, entity types or people. What differs between applications is an input: settings, configuration files, or arguments.
 - **Versions are promises.** A change an application would notice (an import path, a setting, a function's behaviour, a table) is noted for the package's next release, and a breaking one is a new major version.
+- **The template names each package's version.** A change that sets a package's new version also sets it in the Platform packages table of the template's `specs/10-architecture.md`, raised in `ai-app-template` with the change.
+- **Each check is seen to catch its removal.** Before a change is reported done, each check it adds or changes is removed or broken in turn and its tests are seen to fail. This is done in a separate git worktree, never in the working copy, following "Checking that tests catch a removed rule" in the template's `specs/11-local-development.md`, with the package's directory in place of `apps/api`.
 - Changes reach `main` only through pull requests whose checks pass. Claude does not push to `main`, and runs `git push` only when the user asks.
 
 ## Stop rules

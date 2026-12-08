@@ -7,7 +7,7 @@ the platform. A new application's first migration creates both with `create_plat
 
 from datetime import datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime, Index, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
@@ -23,9 +23,13 @@ class AuditRecord(Base):
 
     __tablename__ = "audit_records"
 
+    # Generated in Python as well as by the database, and marked as the insert sentinel, so records
+    # added together are inserted in batches rather than one statement each (template 30-data-model.md).
     id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
         primary_key=True,
+        default=uuid4,
+        insert_sentinel=True,
         server_default=func.gen_random_uuid(),
     )
     entity_type: Mapped[str] = mapped_column(String(50), nullable=False)

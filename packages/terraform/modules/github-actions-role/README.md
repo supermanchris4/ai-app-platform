@@ -1,6 +1,6 @@
 # github-actions-role
 
-A role that GitHub Actions workflows assume through OIDC, trusted only by the exact subjects given, so no other repository, branch or environment can use it.
+This module creates a role that GitHub Actions workflows assume through OIDC, trusted only by the exact subjects given, so no other repository, branch or environment can use it.
 
 ## Usage
 

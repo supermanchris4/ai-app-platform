@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from ai_app_platform.audit.service import AuditService
 from ai_app_platform.auth.context import AuthContext
+from ai_app_platform.auth.permissions import require_permission
 from ai_app_platform.auth.providers import Providers, set_providers
-from ai_app_platform.auth.roles import require_role
 from ai_app_platform.config import configure
 from ai_app_platform.dependencies import DbSession, authenticate
 from ai_app_platform.errors import general_exception_handler, install_error_handlers
@@ -46,8 +46,8 @@ app.include_router(health.router)
 app.include_router(auth.router)
 
 records = APIRouter(prefix="/api/v1/records")
-Reader = Annotated[AuthContext, Depends(require_role(authenticate, "editor.write", "admin.write"))]
-Writer = Annotated[AuthContext, Depends(require_role(authenticate, "admin.write"))]
+Reader = Annotated[AuthContext, Depends(require_permission(authenticate, "record.read", "system.record.read"))]
+Writer = Annotated[AuthContext, Depends(require_permission(authenticate, "record.write"))]
 
 
 class NewRecord(BaseModel):

@@ -1,6 +1,6 @@
 [project]
 name = "ai-app-platform"
-version = "0.3.0"
+version = "0.9.0"
 description = "The API platform for applications built from the AI application template: settings, logging, database access, middleware, authentication, sign-in, audit and error handling for FastAPI"
 readme = "README.md"
 license = "Apache-2.0"
@@ -10,6 +10,7 @@ dependencies = [
     "sqlalchemy>=2.0.0",
     "psycopg[binary]>=3.1.0",
     "pydantic>=2.0.0",
+    "pydantic-core>=2.0.0",  # PydanticCustomError and core_schema, for DecimalString; pydantic pins its version
     "pydantic-settings>=2.0.0",
     "alembic>=1.13.0",
     "pyjwt[crypto]>=2.10.0",

@@ -63,6 +63,21 @@ def test_a_complete_repository_has_no_problems(tmp_path: Path) -> None:
     assert result.tests["FR-ASN-05a"] == ["apps/api/tests/test_inspections.py::test_validates"]
 
 
+def test_example_sections_in_fenced_code_blocks_are_not_sections(tmp_path: Path) -> None:
+    spec = (
+        GOOD_SPEC
+        + "\n## Template\n\n```\n### {Entity}\n\n**Requirements:** {FR IDs}\n```\n"
+        + "\n~~~~markdown\n**Requirements:** FR-INSP-09\n```\n~~~~\n"
+        + "\n## Assertions\n\n**Requirements:** FR-ASN-05a\n"
+    )
+    root = _repository(tmp_path, spec=spec, python_test=GOOD_PYTHON, web_test=GOOD_WEB)
+    result = trace(
+        root, "specs/02-requirements.md", "specs", ["apps/api/tests/**/test_*.py", "apps/web/src/**/*.test.tsx"]
+    )
+    assert result.problems == []
+    assert result.sections["FR-ASN-05a"] == ["specs/20-api.md#assertions"]
+
+
 def test_each_gap_is_a_problem(tmp_path: Path) -> None:
     root = _repository(
         tmp_path,

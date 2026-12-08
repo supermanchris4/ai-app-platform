@@ -1,7 +1,10 @@
 """Helpers for an application's migrations (specs/30-data-model.md#83-access-control).
 
 Migrations run as the migration user, `{prefix}_migrator`, which owns the schema. Each migration that
-creates a table calls `grant_runtime` for it, so the runtime user, `{prefix}_runtime`, can use it.
+creates a table calls `grant_runtime` for it, so the runtime user, `{prefix}_runtime`, can use it. A
+table's access is read and write unless the migration names another `RuntimeAccess`: append-only for
+records that are added but never changed, such as audit records, and read-only for records only
+migrations write, such as versions of rule configuration.
 
 The platform's own tables are created by the application's migrations, not the platform's: a new
 application's first migration calls `create_platform_tables`, then each later version's helper in
@@ -10,6 +13,7 @@ version's helper from a new migration.
 """
 
 from collections.abc import Sequence
+from enum import StrEnum
 
 import sqlalchemy as sa
 from alembic import op
@@ -21,7 +25,22 @@ from ai_app_platform.auth.context import ActorType
 MIGRATOR_SUFFIX = "_migrator"
 RUNTIME_SUFFIX = "_runtime"
 
-# Tables the runtime user may only insert into and read.
+
+class RuntimeAccess(StrEnum):
+    """What the runtime user may do with a table."""
+
+    READ_WRITE = "read-write"
+    APPEND_ONLY = "append-only"
+    READ_ONLY = "read-only"
+
+
+PRIVILEGES = {
+    RuntimeAccess.READ_WRITE: "SELECT, INSERT, UPDATE, DELETE",
+    RuntimeAccess.APPEND_ONLY: "SELECT, INSERT",
+    RuntimeAccess.READ_ONLY: "SELECT",
+}
+
+# The platform's tables the runtime user may only insert into and read, whatever a migration asks for.
 APPEND_ONLY_TABLES = frozenset({"audit_records"})
 
 
@@ -32,18 +51,35 @@ def runtime_role(migrator: str) -> str:
     return migrator.removesuffix(MIGRATOR_SUFFIX) + RUNTIME_SUFFIX
 
 
-def runtime_grant_sql(table: str, role: str) -> str:
-    """The GRANT statement giving `role` its privileges on `table`."""
-    privileges = "SELECT, INSERT" if table in APPEND_ONLY_TABLES else "SELECT, INSERT, UPDATE, DELETE"
+def runtime_grant_sql(table: str, role: str, access: RuntimeAccess | None = None) -> str:
+    """The GRANT statement giving `role` its privileges on `table`.
+
+    `access` defaults to append-only for the platform's append-only tables and read and write for the rest.
+    A platform append-only table cannot be given any other access.
+    """
+    if table in APPEND_ONLY_TABLES:
+        if access not in (None, RuntimeAccess.APPEND_ONLY):
+            raise ValueError(f"{table} is append-only, so it cannot be {access}")
+        access = RuntimeAccess.APPEND_ONLY
+    privileges = PRIVILEGES[access or RuntimeAccess.READ_WRITE]
     return f'GRANT {privileges} ON TABLE "{table}" TO "{role}"'
 
 
-def grant_runtime(*tables: str) -> None:
-    """Grant the runtime user its privileges on `tables`. Call from a migration's upgrade()."""
+def grant_runtime(*tables: str, access: RuntimeAccess | None = None) -> None:
+    """Give the runtime user exactly `access` on `tables`. Call from a migration's upgrade().
+
+    Any earlier grant on the tables is revoked first, so a later migration changes a table's access, for
+    example from read-only to append-only, by calling this again, and its downgrade() by calling it with
+    the earlier access.
+    """
     migrator = op.get_bind().execute(text("SELECT current_user")).scalar_one()
     role = runtime_role(migrator)
     for table in tables:
-        op.execute(runtime_grant_sql(table, role))
+        grant = runtime_grant_sql(table, role, access)
+        # The table names come from the migration code and the role from the database, never from input.
+        # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query  # noqa: E501
+        op.execute(f'REVOKE ALL ON TABLE "{table}" FROM "{role}"')
+        op.execute(grant)
 
 
 def revoke_runtime(*tables: str) -> None:

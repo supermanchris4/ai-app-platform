@@ -1,6 +1,6 @@
 # secret
 
-A Secrets Manager secret created without a value: whatever sets the value (a task, an operator or a rotation) does so outside Terraform, so no secret value is in code or state (Standard D-13). A customer-managed key is optional (AWS-0098); without one, the AWS-managed key is used.
+This module creates a Secrets Manager secret without a value: whatever sets the value (a task, an operator or a rotation) does so outside Terraform, so no secret value is in code or state (Standard D-13). A customer-managed key is optional (AWS-0098); without one, the AWS-managed key is used.
 
 ## Usage
 

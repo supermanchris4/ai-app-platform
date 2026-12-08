@@ -1,6 +1,6 @@
 # ecs-task-definition
 
-A Fargate task definition with one container, logging to CloudWatch. The deployment pipeline registers later revisions with each build's image digest and the application's settings, so the revision Terraform creates is only the first (the template's 12-aws-deployment.md#compute).
+This module creates a Fargate task definition with one container, logging to CloudWatch. The deployment pipeline registers later revisions with each build's image digest and the application's settings, so the revision Terraform creates is only the first (the template's 12-aws-deployment.md#compute).
 
 ## Usage
 

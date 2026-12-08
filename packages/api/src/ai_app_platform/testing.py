@@ -47,7 +47,7 @@ class TestIssuer:
 
     def claims(
         self,
-        roles: list[str],
+        permissions: list[str],
         *,
         delegated: bool = False,
         subject: str = TEST_SUBJECT,
@@ -64,7 +64,7 @@ class TestIssuer:
             "iat": now,
             "nbf": now,
             "exp": now + 3600,
-            "roles": roles,
+            "roles": permissions,
         }
         if delegated:
             claims["scp"] = "access_as_user"
@@ -72,9 +72,9 @@ class TestIssuer:
         claims.update(overrides)
         return {key: value for key, value in claims.items() if value is not None}
 
-    def __call__(self, roles: list[str], *, delegated: bool = False, **overrides: Any) -> str:
+    def __call__(self, permissions: list[str], *, delegated: bool = False, **overrides: Any) -> str:
         """A signed access token. Pass a claim as None to leave it out."""
-        return self.sign(self.claims(roles, delegated=delegated, **overrides))
+        return self.sign(self.claims(permissions, delegated=delegated, **overrides))
 
 
 TEST_ISSUER = TestIssuer()

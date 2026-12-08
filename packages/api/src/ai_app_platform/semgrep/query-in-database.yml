@@ -1,0 +1,45 @@
+# The template's 99-generation-rules.md, Layers: filtering, joins, existence checks, counts, ordering and row
+# limits are done by the database. The cases are in tests/semgrep/query-in-database.py. The rule cannot see a
+# list that a repository method returned and the caller then filters, so the review checklist still applies.
+rules:
+  - id: filter-in-the-database
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Rows are loaded and then filtered, counted or picked in Python. Do it in the query's WHERE,
+      JOIN, ORDER BY or LIMIT instead (the template's 99-generation-rules.md, Layers). Where a rule
+      cannot be expressed in SQL, say why in a comment and add `# nosemgrep: filter-in-the-database`.
+    paths:
+      exclude:
+        - "tests/"
+    pattern-either:
+      - pattern: "[$X for $X in $DB.scalars(...) if $COND]"
+      - pattern: "[$X for $X in $DB.execute(...) if $COND]"
+      - pattern: "[$X for $X in $Q.all() if $COND]"
+      - pattern: "{$X for $X in $DB.scalars(...) if $COND}"
+      - pattern: "next($X for $X in $DB.scalars(...) if $COND)"
+      - pattern: "len($DB.scalars(...).all())"
+      - pattern: "len(list($DB.scalars(...)))"
+      - pattern: "len($DB.execute(...).all())"
+      - pattern: "sorted($DB.scalars(...), ...)"
+      - pattern: "$DB.scalars(...).all()[$N]"
+      - pattern: "list($DB.scalars(...))[$N]"
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  $ROWS = $DB.scalars(...)
+                  ...
+              - pattern-inside: |
+                  $ROWS = list($DB.scalars(...))
+                  ...
+              - pattern-inside: |
+                  $ROWS = $DB.scalars(...).all()
+                  ...
+              - pattern-inside: |
+                  $ROWS = $DB.execute(...).all()
+                  ...
+          - pattern-either:
+              - pattern: "[$X for $X in $ROWS if $COND]"
+              - pattern: "len($ROWS)"
+              - pattern: "sorted($ROWS, ...)"
+              - pattern: "$ROWS[$N]"

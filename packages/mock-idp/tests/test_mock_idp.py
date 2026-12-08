@@ -37,10 +37,12 @@ def pkce() -> tuple[str, str]:
     return verifier, challenge
 
 
-def sign_in(client: TestClient, challenge: str, *, roles: list[str] | None = None, person: int = 0) -> str:
+def sign_in(
+    client: TestClient, challenge: str, *, roles: list[str] | None = None, person: int = 0, issuer: str = "internal"
+) -> str:
     """Complete the sign-in page and return the authorisation code."""
     response = client.post(
-        "/internal/authorize",
+        f"/{issuer}/authorize",
         data={
             "client_id": CLIENT_ID,
             "redirect_uri": REDIRECT_URI,
@@ -97,7 +99,7 @@ def test_the_sign_in_page_escapes_what_it_echoes(client: TestClient) -> None:
         params={"client_id": CLIENT_ID, "redirect_uri": REDIRECT_URI, "state": '"><script>', "code_challenge": "c"},
     ).text
     assert "<script>" not in page
-    assert "Eddie Editor" in page
+    assert "Olive Officer" in page
 
 
 def test_the_code_flow_issues_signed_id_and_access_tokens(client: TestClient) -> None:
@@ -106,18 +108,58 @@ def test_the_code_flow_issues_signed_id_and_access_tokens(client: TestClient) ->
 
     id_token = verify(client, tokens["id_token"])
     assert id_token["oid"] == mock_idp.CONFIGURATION.people[0].oid
-    assert id_token["name"] == "Eddie Editor"
-    assert id_token["roles"] == ["editor.write"]
+    assert id_token["name"] == "Olive Officer"
+    assert id_token["roles"] == ["example.read", "example.write"]
     assert id_token["nonce"] == "nonce-1"
     access_token = verify(client, tokens["access_token"])
     assert access_token["scp"] == "access_as_user"
     assert "nonce" not in access_token
 
 
-def test_ticked_roles_replace_the_persons_defaults(client: TestClient) -> None:
+def test_ticked_roles_replace_the_persons_roles(client: TestClient) -> None:
     verifier, challenge = pkce()
-    tokens = exchange(client, sign_in(client, challenge, roles=["admin.write", "editor.write"]), verifier).json()
-    assert sorted(verify(client, tokens["id_token"])["roles"]) == ["admin.write", "editor.write"]
+    tokens = exchange(client, sign_in(client, challenge, roles=["Example administrator"]), verifier).json()
+    assert verify(client, tokens["id_token"])["roles"] == ["example.read", "example.write", "example.delete"]
+
+
+def test_a_ticked_role_of_the_other_issuer_is_ignored(client: TestClient) -> None:
+    verifier, challenge = pkce()
+    tokens = exchange(client, sign_in(client, challenge, roles=["Account holder"]), verifier).json()
+    assert verify(client, tokens["id_token"])["roles"] == ["example.read", "example.write"]
+
+
+def test_an_external_person_signs_in_through_the_external_issuer_with_its_roles(client: TestClient) -> None:
+    verifier, challenge = pkce()
+    code = sign_in(client, challenge, person=3, issuer="external")
+    response = client.post(
+        "/external/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": REDIRECT_URI,
+            "code_verifier": verifier,
+            "client_id": CLIENT_ID,
+        },
+    )
+    claims = verify(client, response.json()["id_token"], issuer="external")
+    assert claims["name"] == "Casey Customer"
+    assert claims["roles"] == ["account.view"]
+
+
+@pytest.mark.parametrize(("person", "issuer"), [(0, "external"), (3, "internal")])
+def test_a_person_cannot_sign_in_through_the_other_issuer(client: TestClient, person: int, issuer: str) -> None:
+    response = client.post(
+        f"/{issuer}/authorize",
+        data={
+            "client_id": CLIENT_ID,
+            "redirect_uri": REDIRECT_URI,
+            "state": "s",
+            "code_challenge": "c",
+            "oid": mock_idp.CONFIGURATION.people[person].oid,
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 400
 
 
 def test_a_person_without_roles_gets_no_roles_claim(client: TestClient) -> None:
@@ -159,12 +201,13 @@ def test_a_client_assertion_identifies_the_client(client: TestClient) -> None:
     assert client.post("/internal/token", data=data).status_code == 200
 
 
-def test_app_only_test_tokens_carry_roles_and_no_scope(client: TestClient) -> None:
+def test_app_only_test_tokens_carry_permissions_and_no_scope(client: TestClient) -> None:
     response = client.post(
-        "/internal/test-token", json={"subject": "billing-app", "roles": ["system.write"], "client_id": "billing"}
+        "/internal/test-token",
+        json={"subject": "billing-app", "permissions": ["system.example.read"], "client_id": "billing"},
     )
     claims = verify(client, response.json()["access_token"])
-    assert claims["roles"] == ["system.write"]
+    assert claims["roles"] == ["system.example.read"]
     assert claims["azp"] == "billing"
     assert claims["oid"] == "billing-app"
     assert "scp" not in claims
@@ -172,7 +215,7 @@ def test_app_only_test_tokens_carry_roles_and_no_scope(client: TestClient) -> No
 
 def test_delegated_test_tokens_carry_the_scope(client: TestClient) -> None:
     response = client.post(
-        "/internal/test-token", json={"subject": "person-1", "roles": ["editor.write"], "delegated": True}
+        "/internal/test-token", json={"subject": "person-1", "permissions": ["example.read"], "delegated": True}
     )
     assert verify(client, response.json()["access_token"])["scp"] == "access_as_user"
 
@@ -195,7 +238,7 @@ def test_no_real_person_is_offered() -> None:
     )
 
 
-# --- The application's roles and people file --------------------------------------------------
+# --- The application's permissions and people file --------------------------------------------------
 
 
 def write(tmp_path: Path, content: object) -> str:
@@ -204,57 +247,136 @@ def write(tmp_path: Path, content: object) -> str:
     return str(path)
 
 
-VALID = {
-    "human_roles": ["reviewer.write"],
-    "system_roles": ["feed.read"],
-    "people": [{"oid": "00000000-0000-4000-8000-000000000009", "name": "Pat Example", "roles": ["reviewer.write"]}],
+VALID: dict[str, Any] = {
+    "internal_permissions": ["reviewer.read", "reviewer.write", "reviewer.delete"],
+    "external_permissions": ["account.view"],
+    "system_permissions": ["system.feed.read"],
+    "roles": [
+        {"name": "Reviewer", "issuer": "internal", "permissions": ["reviewer.read", "reviewer.write"]},
+        {"name": "Remover", "issuer": "internal", "permissions": ["reviewer.read", "reviewer.delete"]},
+        {"name": "Holder", "issuer": "external", "permissions": ["account.view"]},
+    ],
+    "people": [
+        {
+            "oid": "00000000-0000-4000-8000-000000000009",
+            "name": "Pat Example",
+            "issuer": "internal",
+            "roles": ["Reviewer"],
+        }
+    ],
 }
+
+
+def person(**fields: Any) -> dict[str, Any]:
+    return {"oid": "00000000-0000-4000-8000-000000000009", "name": "Pat", "issuer": "internal", **fields}
+
+
+def role(**fields: Any) -> dict[str, Any]:
+    return {"name": "Odd", "issuer": "internal", "permissions": [], **fields}
 
 
 def test_the_provider_refuses_to_start_without_the_file(tmp_path: Path) -> None:
     with pytest.raises(mock_idp.ConfigurationError, match="Set MOCK_IDP_CONFIG"):
         mock_idp.load_configuration(None)
-    with pytest.raises(mock_idp.ConfigurationError, match="No roles and people file"):
+    with pytest.raises(mock_idp.ConfigurationError, match="No permissions and people file"):
         mock_idp.load_configuration(str(tmp_path / "missing.json"))
 
 
-def test_any_applications_roles_and_people_are_read(tmp_path: Path) -> None:
+def test_any_applications_permissions_roles_and_people_are_read(tmp_path: Path) -> None:
     configuration = mock_idp.load_configuration(write(tmp_path, VALID))
 
-    assert configuration.human_roles == ("reviewer.write",)
-    assert configuration.roles == ("reviewer.write", "feed.read")
-    assert configuration.people[0].name == "Pat Example"
+    assert configuration.issuer_permissions("internal") == ("reviewer.read", "reviewer.write", "reviewer.delete")
+    assert configuration.issuer_permissions("external") == ("account.view",)
+    assert [role.name for role in configuration.roles_for("internal")] == ["Reviewer", "Remover"]
+    assert configuration.people[0].roles == ("Reviewer",)
+
+
+def test_a_person_holds_every_permission_of_each_role_and_their_own_once(tmp_path: Path) -> None:
+    configuration = mock_idp.load_configuration(write(tmp_path, VALID))
+
+    assert configuration.permissions_of(["Reviewer", "Remover"], ["reviewer.write"]) == (
+        "reviewer.read",
+        "reviewer.write",
+        "reviewer.delete",
+    )
+    assert configuration.permissions_of([]) == ()
+
+
+def test_many_people_can_hold_the_same_role(tmp_path: Path) -> None:
+    second = {
+        "oid": "00000000-0000-4000-8000-000000000010",
+        "name": "Sam Example",
+        "issuer": "internal",
+        "roles": ["Reviewer"],
+    }
+    configuration = mock_idp.load_configuration(write(tmp_path, {**VALID, "people": [*VALID["people"], second]}))
+
+    assert [person.roles for person in configuration.people] == [("Reviewer",), ("Reviewer",)]
+
+
+def test_a_person_given_only_direct_permissions_is_read(tmp_path: Path) -> None:
+    configuration = mock_idp.load_configuration(
+        write(tmp_path, {**VALID, "people": [person(permissions=["reviewer.read"])]})
+    )
+    assert configuration.people[0].roles == ()
+    assert configuration.people[0].permissions == ("reviewer.read",)
 
 
 @pytest.mark.parametrize(
     ("change", "message"),
     [
         ({"people": []}, "names no people"),
-        ({"human_roles": None}, "must hold human_roles"),
-        (
-            {"people": [{"oid": "00000000-0000-4000-8000-000000000009", "name": "Pat", "roles": ["feed.read"]}]},
-            "are not human roles",
-        ),
+        ({"internal_permissions": None}, "must hold internal_permissions"),
+        ({"roles": [{"name": "Odd", "permissions": []}]}, "must hold"),
+        ({"people": [{"oid": "00000000-0000-4000-8000-000000000009", "name": "Pat"}]}, "must hold"),
         ({"people": [VALID["people"][0], VALID["people"][0]]}, "oid twice"),
+        ({"roles": [*VALID["roles"], VALID["roles"][0]]}, "names a role twice"),
+        ({"system_permissions": ["feed.read"]}, "start with 'system.'"),
+        ({"internal_permissions": ["system.reviewer.read"]}, "start with 'system.'"),
+        ({"roles": [role(issuer="partner")]}, "issuer must be internal or external"),
+        ({"roles": [role(permissions=["account.view"])]}, "are not internal permissions"),
+        ({"roles": [role(permissions=["system.feed.read"])]}, "are not internal permissions"),
+        ({"people": [person(issuer="partner")]}, "issuer must be internal or external"),
+        ({"people": [person(roles=["Missing"])]}, "are not internal roles"),
+        ({"people": [person(roles=["Holder"])]}, "are not internal roles"),
+        ({"people": [person(permissions=["account.view"])]}, "are not internal permissions"),
     ],
 )
 def test_a_file_that_does_not_make_sense_is_refused(tmp_path: Path, change: dict[str, Any], message: str) -> None:
-    with pytest.raises(mock_idp.ConfigurationError, match=message):
+    with pytest.raises(mock_idp.ConfigurationError, match=re.escape(message)):
         mock_idp.load_configuration(write(tmp_path, {**VALID, **change}))
 
 
-def test_the_sign_in_page_offers_the_applications_human_roles(client: TestClient) -> None:
-    page = client.get(
-        "/internal/authorize",
+def sign_in_page(client: TestClient, issuer: str) -> str:
+    return client.get(
+        f"/{issuer}/authorize",
         params={"client_id": CLIENT_ID, "redirect_uri": REDIRECT_URI, "state": "s", "code_challenge": "c"},
     ).text
 
-    offered = re.findall(r'name="roles" value="([^"]+)"', page)
-    assert offered == ["editor.write", "admin.write"]
+
+def test_each_sign_in_page_offers_only_its_issuers_people_and_roles(client: TestClient) -> None:
+    internal = sign_in_page(client, "internal")
+    external = sign_in_page(client, "external")
+
+    assert re.findall(r'name="roles" value="([^"]+)"', internal) == ["Example officer", "Example administrator"]
+    assert re.findall(r'name="roles" value="([^"]+)"', external) == ["Account holder"]
+    assert "Olive Officer (role Example officer)" in internal
+    assert "Casey Customer" in external
+    assert "Casey Customer" not in internal
+    assert "Olive Officer" not in external
 
 
-def test_a_test_token_with_an_unknown_role_is_refused(client: TestClient) -> None:
-    response = client.post("/internal/test-token", json={"subject": "s", "roles": ["system.write", "root"]})
+def test_a_test_token_with_an_unknown_permission_is_refused(client: TestClient) -> None:
+    response = client.post(
+        "/internal/test-token", json={"subject": "s", "permissions": ["system.example.read", "root"]}
+    )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == "Unknown roles: root"
+    assert response.json()["detail"] == "Unknown permissions: root"
+
+
+def test_a_test_token_refuses_the_other_issuers_permission(client: TestClient) -> None:
+    response = client.post("/external/test-token", json={"subject": "s", "permissions": ["example.read"]})
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Unknown permissions: example.read"

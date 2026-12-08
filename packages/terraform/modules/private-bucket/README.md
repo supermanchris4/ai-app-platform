@@ -1,6 +1,6 @@
 # private-bucket
 
-A private S3 bucket: encrypted, public access blocked, owner-enforced, reachable only over TLS, with an optional expiry for its objects. Access logging would need another bucket (AWS-0089), and a customer-managed key is optional (AWS-0132).
+This module creates a private S3 bucket: encrypted, public access blocked, owner-enforced, reachable only over TLS, with an optional expiry for its objects. Access logging would need another bucket (AWS-0089), and a customer-managed key is optional (AWS-0132).
 
 ## Usage
 

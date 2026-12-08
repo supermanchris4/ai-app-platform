@@ -1,6 +1,6 @@
 # ai-app-platform: the Terraform modules
 
-The Terraform modules an application's infrastructure is built from, one per concern in the template's `12-aws-deployment.md`. An application's own Terraform roots (its deployed environment and its account bootstrap) compose them, and hold only what is the application's own: its names, its settings and any resource no other application needs.
+This folder holds the Terraform modules an application's infrastructure is built from, one per concern in the template's `12-aws-deployment.md`. An application's own Terraform roots (its deployed environment and its account bootstrap) compose them, and hold only what is the application's own: its names, its settings and any resource no other application needs.
 
 The modules need Terraform 1.16 or later and the AWS provider 6.70 or later; the application's root pins the exact versions in its lock file.
 
@@ -61,7 +61,7 @@ Each module's README lists its inputs and outputs.
 
 ## Developing
 
-The checks the pull request runs, from this folder, with the Terraform version the checks pin:
+Run the pull request's checks from this folder with the Terraform version the checks pin:
 
 ```bash
 terraform fmt -check -recursive .

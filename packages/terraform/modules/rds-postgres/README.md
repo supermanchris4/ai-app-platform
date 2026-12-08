@@ -1,6 +1,6 @@
 # rds-postgres
 
-RDS for PostgreSQL (the template's 12-aws-deployment.md#database): private, encrypted at rest, TLS required, and with a master password RDS creates, keeps in Secrets Manager and rotates itself, so no password passes through Terraform or its state.
+This module creates an RDS for PostgreSQL database (the template's 12-aws-deployment.md#database): private, encrypted at rest, TLS required, and with a master password RDS creates, keeps in Secrets Manager and rotates itself, so no password passes through Terraform or its state.
 
 ## Usage
 

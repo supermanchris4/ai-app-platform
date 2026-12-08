@@ -1,0 +1,48 @@
+{
+  "internal_permissions": ["example.read", "example.write", "example.delete"],
+  "external_permissions": ["account.view"],
+  "system_permissions": ["system.example.read"],
+  "roles": [
+    {
+      "name": "Example officer",
+      "issuer": "internal",
+      "permissions": ["example.read", "example.write"]
+    },
+    {
+      "name": "Example administrator",
+      "issuer": "internal",
+      "permissions": ["example.read", "example.write", "example.delete"]
+    },
+    {
+      "name": "Account holder",
+      "issuer": "external",
+      "permissions": ["account.view"]
+    }
+  ],
+  "people": [
+    {
+      "oid": "00000000-0000-4000-8000-000000000001",
+      "name": "Olive Officer",
+      "issuer": "internal",
+      "roles": ["Example officer"]
+    },
+    {
+      "oid": "00000000-0000-4000-8000-000000000002",
+      "name": "Alex Administrator",
+      "issuer": "internal",
+      "roles": ["Example administrator"]
+    },
+    {
+      "oid": "00000000-0000-4000-8000-000000000003",
+      "name": "Robin Noaccess",
+      "issuer": "internal",
+      "roles": []
+    },
+    {
+      "oid": "00000000-0000-4000-8000-000000000004",
+      "name": "Casey Customer",
+      "issuer": "external",
+      "roles": ["Account holder"]
+    }
+  ]
+}

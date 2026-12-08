@@ -117,9 +117,13 @@ def database_url(settings: PlatformSettings) -> URL:
     """Build the connection URL from the database settings.
 
     The user and password are in the URL only locally; in deployed environments `use_credentials`
-    supplies them for each connection.
+    supplies them for each connection. Every connection starts with `lock_timeout` set, so a wait for
+    a row lock ends with SQLSTATE 55P03 rather than lasting as long as the lock is held.
     """
-    query = {"sslmode": settings.database_ssl_mode}
+    query = {
+        "sslmode": settings.database_ssl_mode,
+        "options": f"-c lock_timeout={settings.database_lock_timeout_seconds}s",
+    }
     if settings.database_ssl_mode == "verify-full":
         query["sslrootcert"] = RDS_CA_BUNDLE
     return URL.create(

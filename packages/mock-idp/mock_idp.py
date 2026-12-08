@@ -1,16 +1,17 @@
 """Local mock OpenID Connect provider (the template's 11-local-development.md).
 
-Stands in for the internal issuer on developers' machines, so the API signs people in and validates
+Stands in for the internal and external issuers on developers' machines, so the API signs people in and validates
 tokens through the same code as in AWS. Never deployed. Each issuer generates a new RSA key pair at
 start-up; no key is stored.
 
 Each issuer, at /{issuer} (internal and external), serves:
 
 - /.well-known/openid-configuration and /keys: discovery and signing keys
-- /authorize: a page to choose a synthetic person and roles, completing the authorisation code flow
+- /authorize: a page to choose one of the issuer's synthetic people and their roles, completing the
+  authorisation code flow
 - /token: the authorisation code exchange, with PKCE; any client authentication is accepted
 - /logout: the end of a sign-in
-- /test-token: a signed access token for the subject, roles and token type in the request body
+- /test-token: a signed access token for the subject, permissions and token type in the request body
 
 The discovery document gives the browser-facing address (MOCK_IDP_BROWSER_URL) for the pages a
 browser opens and the container address (MOCK_IDP_ISSUER_URL) for the issuer and the endpoints the
@@ -25,6 +26,7 @@ import os
 import secrets
 import time
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Annotated, Any, Literal
 from urllib.parse import urlencode, urlparse
@@ -47,65 +49,153 @@ DELEGATED_SCOPE = "access_as_user"
 IssuerName = Literal["internal", "external"]
 
 
+ISSUER_NAMES: tuple[IssuerName, ...] = ("internal", "external")
+SYSTEM_PREFIX = "system."
+
+
+@dataclass(frozen=True)
+class Role:
+    """A named set of permissions for people who do the same job: the stand-in for an Entra ID group."""
+
+    name: str
+    issuer: str
+    permissions: tuple[str, ...]
+
+
 @dataclass(frozen=True)
 class Person:
-    """A synthetic person offered on the sign-in page. Never a real person."""
+    """A synthetic person offered on one issuer's sign-in page. Never a real person."""
 
     oid: str
     name: str
+    issuer: str
     roles: tuple[str, ...]
+    # Permissions given to the person directly, for a case that is not a job role.
+    permissions: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class Configuration:
-    """The application's roles and synthetic people, from the file the application supplies."""
+    """The application's permissions, roles and synthetic people, from the file the application supplies."""
 
-    human_roles: tuple[str, ...]
-    system_roles: tuple[str, ...]
+    internal_permissions: tuple[str, ...]
+    external_permissions: tuple[str, ...]
+    system_permissions: tuple[str, ...]
+    roles: tuple[Role, ...]
     people: tuple[Person, ...]
 
     @property
-    def roles(self) -> tuple[str, ...]:
-        return self.human_roles + self.system_roles
+    def permissions(self) -> tuple[str, ...]:
+        return self.internal_permissions + self.external_permissions + self.system_permissions
+
+    def issuer_permissions(self, issuer: str) -> tuple[str, ...]:
+        """The permissions people signing in through `issuer` can hold."""
+        return self.internal_permissions if issuer == "internal" else self.external_permissions
+
+    def roles_for(self, issuer: str) -> tuple[Role, ...]:
+        return tuple(role for role in self.roles if role.issuer == issuer)
+
+    def people_for(self, issuer: str) -> tuple[Person, ...]:
+        return tuple(person for person in self.people if person.issuer == issuer)
+
+    def permissions_of(self, role_names: Iterable[str], direct: Iterable[str] = ()) -> tuple[str, ...]:
+        """Every permission of the roles named, then the direct ones, each once: what Entra ID puts in the
+        roles claim of a member of those groups."""
+        named = set(role_names)
+        held = [permission for role in self.roles if role.name in named for permission in role.permissions]
+        return tuple(dict.fromkeys([*held, *direct]))
 
 
 class ConfigurationError(Exception):
-    """The application's configuration file is missing or does not hold valid roles and people."""
+    """The application's configuration file is missing or does not hold valid permissions, roles and people."""
+
+
+def _strings(value: Any) -> tuple[str, ...]:
+    if not isinstance(value, list):
+        raise TypeError(f"expected a list, not {value!r}")
+    return tuple(str(item) for item in value)  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
 
 
 def load_configuration(path: str | None) -> Configuration:
-    """Read the application's roles and synthetic people (the template's 11-local-development.md).
+    """Read the application's permissions, roles and synthetic people (the template's 11-local-development.md).
 
-    The provider holds no application's roles or people itself, so one image serves every
-    application; it refuses to start without the file.
+    The provider holds no application's permissions, roles or people itself, so one image serves every
+    application; it refuses to start without the file, or with one that does not make sense.
     """
     if not path:
-        raise ConfigurationError("Set MOCK_IDP_CONFIG to the application's roles and people file")
+        raise ConfigurationError("Set MOCK_IDP_CONFIG to the application's permissions and people file")
     try:
         with open(path, encoding="utf-8") as file:
             raw = json.load(file)
     except FileNotFoundError as error:
-        raise ConfigurationError(f"No roles and people file at {path}") from error
+        raise ConfigurationError(f"No permissions and people file at {path}") from error
     except json.JSONDecodeError as error:
         raise ConfigurationError(f"{path} is not valid JSON: {error}") from error
     try:
-        human_roles = tuple(str(role) for role in raw["human_roles"])
-        system_roles = tuple(str(role) for role in raw["system_roles"])
+        internal = _strings(raw["internal_permissions"])
+        external = _strings(raw["external_permissions"])
+        system = _strings(raw["system_permissions"])
+        roles = tuple(
+            Role(str(role["name"]), str(role["issuer"]), _strings(role["permissions"])) for role in raw["roles"]
+        )
         people = tuple(
-            Person(str(person["oid"]), str(person["name"]), tuple(str(role) for role in person["roles"]))
+            Person(
+                str(person["oid"]),
+                str(person["name"]),
+                str(person["issuer"]),
+                _strings(person.get("roles", [])),
+                _strings(person.get("permissions", [])),
+            )
             for person in raw["people"]
         )
-    except (KeyError, TypeError) as error:
-        raise ConfigurationError(f"{path} must hold human_roles, system_roles and people: {error}") from error
-    if not people:
-        raise ConfigurationError(f"{path} names no people")
-    if len({person.oid for person in people}) != len(people):
-        raise ConfigurationError(f"{path} names a person's oid twice")
-    for person in people:
-        unknown = set(person.roles) - set(human_roles)
+    except (KeyError, TypeError, AttributeError) as error:
+        raise ConfigurationError(
+            f"{path} must hold internal_permissions, external_permissions, system_permissions, roles and people, "
+            f"each role with a name, issuer and permissions and each person with an oid, name and issuer: {error}"
+        ) from error
+    configuration = Configuration(internal, external, system, roles, people)
+    _check(configuration, path)
+    return configuration
+
+
+def _check(configuration: Configuration, path: str) -> None:
+    """Refuse what Entra ID would not allow: a permission, role or person in the wrong place."""
+    misplaced = [p for p in configuration.system_permissions if not p.startswith(SYSTEM_PREFIX)] + [
+        p
+        for p in configuration.internal_permissions + configuration.external_permissions
+        if p.startswith(SYSTEM_PREFIX)
+    ]
+    if misplaced:
+        raise ConfigurationError(
+            f"{path}: system permissions, and only they, start with {SYSTEM_PREFIX!r}: {sorted(misplaced)}"
+        )
+    if len({role.name for role in configuration.roles}) != len(configuration.roles):
+        raise ConfigurationError(f"{path} names a role twice")
+    for role in configuration.roles:
+        if role.issuer not in ISSUER_NAMES:
+            raise ConfigurationError(f"{path}: role {role.name}'s issuer must be internal or external")
+        unknown = set(role.permissions) - set(configuration.issuer_permissions(role.issuer))
         if unknown:
-            raise ConfigurationError(f"{person.name}'s roles {sorted(unknown)} are not human roles in {path}")
-    return Configuration(human_roles=human_roles, system_roles=system_roles, people=people)
+            raise ConfigurationError(
+                f"{path}: role {role.name}'s permissions {sorted(unknown)} are not {role.issuer} permissions"
+            )
+    if not configuration.people:
+        raise ConfigurationError(f"{path} names no people")
+    if len({person.oid for person in configuration.people}) != len(configuration.people):
+        raise ConfigurationError(f"{path} names a person's oid twice")
+    for person in configuration.people:
+        if person.issuer not in ISSUER_NAMES:
+            raise ConfigurationError(f"{path}: {person.name}'s issuer must be internal or external")
+        unknown_roles = set(person.roles) - {role.name for role in configuration.roles_for(person.issuer)}
+        if unknown_roles:
+            raise ConfigurationError(
+                f"{path}: {person.name}'s roles {sorted(unknown_roles)} are not {person.issuer} roles"
+            )
+        unknown = set(person.permissions) - set(configuration.issuer_permissions(person.issuer))
+        if unknown:
+            raise ConfigurationError(
+                f"{path}: {person.name}'s permissions {sorted(unknown)} are not {person.issuer} permissions"
+            )
 
 
 CONFIGURATION = load_configuration(os.environ.get("MOCK_IDP_CONFIG"))
@@ -118,7 +208,7 @@ class PendingCode:
     nonce: str | None
     code_challenge: str
     person: Person
-    roles: tuple[str, ...]
+    permissions: tuple[str, ...]
     expires_at: float
 
 
@@ -145,7 +235,7 @@ class Issuer:
         return {**public_jwk, "kid": self.kid, "use": "sig", "alg": "RS256"}
 
 
-ISSUERS: dict[str, Issuer] = {name: Issuer(name) for name in ("internal", "external")}
+ISSUERS: dict[str, Issuer] = {name: Issuer(name) for name in ISSUER_NAMES}
 
 app = FastAPI(title="Mock identity provider", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -158,7 +248,7 @@ def issuer_named(name: str) -> Issuer:
 
 
 def token_claims(
-    issuer: Issuer, *, subject: str, audience: str, roles: tuple[str, ...], client_id: str, name: str | None
+    issuer: Issuer, *, subject: str, audience: str, permissions: tuple[str, ...], client_id: str, name: str | None
 ) -> dict[str, Any]:
     now = int(time.time())
     claims: dict[str, Any] = {
@@ -172,8 +262,8 @@ def token_claims(
         "exp": now + TOKEN_LIFETIME_SECONDS,
         "ver": "2.0",
     }
-    if roles:
-        claims["roles"] = list(roles)
+    if permissions:
+        claims["roles"] = list(permissions)
     if name:
         claims["name"] = name
     return claims
@@ -225,7 +315,7 @@ def authorize_page(
     nonce: str | None = None,
     scope: str = "openid",
 ) -> str:
-    """The sign-in page: choose a synthetic person and the roles they hold for this sign-in."""
+    """The sign-in page: choose one of this issuer's synthetic people, and the roles they hold for this sign-in."""
     issuer_named(issuer_name)
     check_redirect_uri(redirect_uri)
     hidden = {
@@ -238,20 +328,24 @@ def authorize_page(
     hidden_inputs = "".join(
         f'<input type="hidden" name="{name}" value="{html.escape(value)}">' for name, value in hidden.items()
     )
-    people = "".join(
-        f'<label><input type="radio" name="oid" value="{person.oid}"{" checked" if index == 0 else ""}> '
-        f"{html.escape(person.name)} (default roles: {html.escape(', '.join(person.roles) or 'none')})</label><br>"
-        for index, person in enumerate(CONFIGURATION.people)
+    people = (
+        "".join(
+            f'<label><input type="radio" name="oid" value="{person.oid}"{" checked" if index == 0 else ""}> '
+            f"{html.escape(person.name)} ({html.escape(_held(person))})</label><br>"
+            for index, person in enumerate(CONFIGURATION.people_for(issuer_name))
+        )
+        or f"<p>The file names no {html.escape(issuer_name)} people.</p>"
     )
     roles = "".join(
-        f'<label><input type="checkbox" name="roles" value="{html.escape(role)}"> {html.escape(role)}</label><br>'
-        for role in CONFIGURATION.human_roles
+        f'<label><input type="checkbox" name="roles" value="{html.escape(role.name)}"> '
+        f"{html.escape(role.name)}: {html.escape(', '.join(role.permissions))}</label><br>"
+        for role in CONFIGURATION.roles_for(issuer_name)
     )
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Mock sign-in ({html.escape(issuer_name)})</title></head>
 <body style="font-family: sans-serif; max-width: 36rem; margin: 2rem auto">
 <h1>Mock sign-in</h1>
-<p>Local development only. Choose a synthetic person. Tick roles to replace their default roles.</p>
+<p>Local development only. Choose a synthetic person. Tick roles to replace their own roles for this sign-in.</p>
 <form method="post" action="{BROWSER_URL}/{issuer_name}/authorize">
 {hidden_inputs}
 <fieldset><legend>Person</legend>{people}</fieldset>
@@ -274,10 +368,16 @@ def authorize_complete(
     """Issue an authorisation code for the chosen person and send the browser back to the client."""
     issuer = issuer_named(issuer_name)
     check_redirect_uri(redirect_uri)
-    person = next((candidate for candidate in CONFIGURATION.people if candidate.oid == oid), None)
+    person = next((candidate for candidate in CONFIGURATION.people_for(issuer_name) if candidate.oid == oid), None)
     if person is None:
         raise HTTPException(status_code=400, detail="Unknown person")
-    chosen_roles = tuple(role for role in (roles or []) if role in CONFIGURATION.human_roles) or person.roles
+    issuer_roles = {role.name for role in CONFIGURATION.roles_for(issuer_name)}
+    ticked = [name for name in (roles or []) if name in issuer_roles]
+    chosen_permissions = (
+        CONFIGURATION.permissions_of(ticked)
+        if ticked
+        else CONFIGURATION.permissions_of(person.roles, person.permissions)
+    )
     code = secrets.token_urlsafe(32)
     issuer.codes[code] = PendingCode(
         client_id=client_id,
@@ -285,11 +385,17 @@ def authorize_complete(
         nonce=nonce or None,
         code_challenge=code_challenge,
         person=person,
-        roles=chosen_roles,
+        permissions=chosen_permissions,
         expires_at=time.time() + CODE_LIFETIME_SECONDS,
     )
     separator = "&" if urlparse(redirect_uri).query else "?"
     return RedirectResponse(f"{redirect_uri}{separator}{urlencode({'code': code, 'state': state})}", status_code=303)
+
+
+def _held(person: Person) -> str:
+    """What the sign-in page shows a person holds: their roles, and any permissions given directly."""
+    held = [f"role {name}" for name in person.roles] + list(person.permissions)
+    return ", ".join(held) or "no roles"
 
 
 def s256(verifier: str) -> str:
@@ -327,7 +433,7 @@ def token(
         issuer,
         subject=person.oid,
         audience=pending.client_id,
-        roles=pending.roles,
+        permissions=pending.permissions,
         client_id=pending.client_id,
         name=person.name,
     )
@@ -354,7 +460,7 @@ def logout(issuer_name: IssuerName, post_logout_redirect_uri: str | None = None)
 
 class TestTokenRequest(BaseModel):
     subject: str = Field(..., min_length=1, description="The sub and oid claims")
-    roles: list[str] = Field(default_factory=list[str])
+    permissions: list[str] = Field(default_factory=list[str])
     delegated: bool = Field(False, description="A delegated token has the scp claim; an app-only token does not")
     client_id: str = Field("local-test-client", description="The calling client's ID, as the azp claim")
     audience: str = Field(DEFAULT_AUDIENCE, description="The API's client ID")
@@ -365,14 +471,16 @@ class TestTokenRequest(BaseModel):
 def test_token(issuer_name: IssuerName, request: TestTokenRequest) -> dict[str, Any]:
     """A signed access token for calling the API, as a source system or a signed-in person would."""
     issuer = issuer_named(issuer_name)
-    unknown = sorted(set(request.roles) - set(CONFIGURATION.roles))
+    # A person's token carries this issuer's permissions, and a system's carries system permissions.
+    allowed = CONFIGURATION.issuer_permissions(issuer_name) + CONFIGURATION.system_permissions
+    unknown = sorted(set(request.permissions) - set(allowed))
     if unknown:
-        raise HTTPException(status_code=400, detail=f"Unknown roles: {', '.join(unknown)}")
+        raise HTTPException(status_code=400, detail=f"Unknown permissions: {', '.join(unknown)}")
     claims = token_claims(
         issuer,
         subject=request.subject,
         audience=request.audience,
-        roles=tuple(request.roles),
+        permissions=tuple(request.permissions),
         client_id=request.client_id,
         name=request.name,
     )
