@@ -31,6 +31,8 @@ A package is released by pushing its version tag from `main`, which runs [`relea
    git push origin api-v0.2.0
    ```
 
+   Push one release tag at a time, and wait for its release to finish before pushing the next. GitHub starts no workflow for any of the tags when more than three are pushed together, and a release tag cannot then be deleted to push it again.
+
 The workflow refuses a tag whose version differs from the package's, which is not on `main`, or which has no changelog entry. It runs the package's checks again, publishes it, and creates the GitHub release.
 
 Release tags cannot be moved or deleted once pushed ([`release-tags.json`](.github/rulesets/release-tags.json)), and a published release cannot be changed (the repository's release immutability), since applications install by the tag or the commit it names. A tag that fails its checks is left in place, and the fix is released as the next version.
