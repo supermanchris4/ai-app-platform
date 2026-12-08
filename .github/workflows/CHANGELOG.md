@@ -2,6 +2,10 @@
 
 Each version's changes to the reusable workflows that an application would notice. A breaking change is a new major version.
 
+## 0.5.1
+
+- `terraform-checks` validates and tests the configurations in parallel, one per processor, after initialising them one at a time. The platform's 23 modules take about 35 seconds rather than 90 on a GitHub-hosted runner. Each configuration's output is shown in its own group as before, and a failure names the configuration. A caller sets nothing new.
+
 ## 0.5.0
 
 - `python-checks` also sets `TEST_RUNTIME_DATABASE_URL` when `postgres-image` is set: the same test database as `TEST_DATABASE_URL`, as `{database-prefix}_runtime`. An application's tests run through it with the API's privileges. A caller whose tests do not read it is unchanged.

@@ -69,19 +69,53 @@ jobs:
               --volume "$RUNNER_TEMP/plugins:/plugins" \
               --volume "$PWD:/work" --workdir /work "$TERRAFORM_IMAGE" "$@"
           }
+          dirs=()
           while IFS= read -r pattern; do
             [ -n "$pattern" ] || continue
-            for dir in $pattern; do
-              echo "::group::$dir"
-              # A root configuration's lock file must already match; a module has none.
-              lockfile=()
-              if [ -f "$dir/.terraform.lock.hcl" ]; then lockfile=(-lockfile=readonly); fi
-              terraform -chdir="$dir" init -backend=false -input=false "${lockfile[@]}"
-              terraform -chdir="$dir" validate
-              if [ -d "$dir/tests" ]; then terraform -chdir="$dir" test; fi
-              echo "::endgroup::"
-            done
+            for dir in $pattern; do dirs+=("$dir"); done
           done <<< "$CONFIGURATIONS"
+
+          # Initialising writes to the shared cache, which is not safe to write to from two processes at
+          # once, so the configurations are initialised one at a time.
+          for dir in "${dirs[@]}"; do
+            echo "::group::$dir: init"
+            # A root configuration's lock file must already match; a module has none.
+            lockfile=()
+            if [ -f "$dir/.terraform.lock.hcl" ]; then lockfile=(-lockfile=readonly); fi
+            terraform -chdir="$dir" init -backend=false -input=false "${lockfile[@]}"
+            echo "::endgroup::"
+          done
+
+          # Validating and testing only read the cache, and most of their time is spent starting the
+          # provider, so they run one configuration per processor, each into its own log. The logs are
+          # shown afterwards in order, and any failure fails the step.
+          logs="$RUNNER_TEMP/terraform-logs"
+          mkdir -p "$logs"
+          # Called through xargs below.
+          # shellcheck disable=SC2329
+          check() {
+            local log
+            log="$logs/$(printf '%s' "$1" | tr '/' '_').log"
+            { terraform -chdir="$1" validate && { [ ! -d "$1/tests" ] || terraform -chdir="$1" test; }; } \
+              > "$log" 2>&1 || touch "$log.failed"
+          }
+          export logs
+          export -f terraform check
+          # $1 is expanded by the shell xargs starts, so it is quoted against this one.
+          # shellcheck disable=SC2016
+          printf '%s\0' "${dirs[@]}" | xargs -0 -P "$(nproc)" -I{} bash -c 'check "$1"' _ {}
+          failed=0
+          for dir in "${dirs[@]}"; do
+            log="$logs/$(printf '%s' "$dir" | tr '/' '_').log"
+            echo "::group::$dir: validate and test"
+            cat "$log"
+            echo "::endgroup::"
+            if [ -f "$log.failed" ]; then
+              echo "::error::$dir failed validation or its tests"
+              failed=1
+            fi
+          done
+          exit "$failed"
 
       - name: Misconfiguration scan
         env:
