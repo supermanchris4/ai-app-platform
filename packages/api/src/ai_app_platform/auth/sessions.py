@@ -41,7 +41,11 @@ class AuthSession(Base):
     __tablename__ = "auth_sessions"
 
     id: Mapped[uuid.UUID] = mapped_column(
-        PG_UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid()
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=func.gen_random_uuid(),
+        insert_sentinel=True,
     )
     token_hash: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     csrf_token: Mapped[str] = mapped_column(String(64), nullable=False)

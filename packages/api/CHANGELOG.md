@@ -2,6 +2,11 @@
 
 Each version's changes that an application would notice. A breaking change is a new major version.
 
+## 0.10.0
+
+- `ai_app_platform.schema_checks` is new, with two checks an application's tests run over its schema, for the template's 30-data-model.md conventions: `keys_without_insert_sentinel(metadata)` lists the tables whose key is not generated in Python as well as by the database and marked as the insert sentinel, and `foreign_keys_without_index(connection)` lists each foreign key in the migrated database whose column leads no index. Each returns an empty list when the schema follows the convention, so a test asserts `== []`.
+- `AuthSession.id` is generated in Python as well as by the database and is the insert sentinel, as the template's convention asks and `AuditRecord.id` already was. The table is unchanged, so no migration is needed.
+
 ## 0.9.0
 
 - A save whose version check matches no row (SQLAlchemy's `StaleDataError`) answers 409 `CONFLICT` with the message "The record has changed since it was loaded. Reload it and try again.", where it answered 500 `INTERNAL_ERROR`. `install_error_handlers` registers the handler as a backstop: an application that turns the error into its own `ConflictError`, or registers its own handler for it after `install_error_handlers`, keeps its own response.
