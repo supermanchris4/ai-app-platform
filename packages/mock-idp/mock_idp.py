@@ -216,7 +216,7 @@ class PendingCode:
 class Issuer:
     name: str
     key: rsa.RSAPrivateKey = field(
-        default_factory=lambda: rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        default_factory=lambda: rsa.generate_private_key(public_exponent=65537, key_size=3072)
     )
     kid: str = field(default_factory=lambda: uuid.uuid4().hex)
     codes: dict[str, PendingCode] = field(default_factory=dict[str, PendingCode])

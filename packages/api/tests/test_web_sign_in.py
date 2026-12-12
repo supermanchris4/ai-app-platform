@@ -74,7 +74,7 @@ def test_sign_in_starts_with_pkce_and_a_nonce() -> None:
 
 
 def self_signed() -> tuple[str, str]:
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "platform-test")])
     now = datetime.datetime.now(datetime.UTC)
     certificate = (

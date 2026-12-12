@@ -2,6 +2,10 @@
 
 Each version's changes that an application would notice. A breaking change is a new major version.
 
+## 0.3.1
+
+- The provider's signing key is 3072 bits, from 2048, as Semgrep's registry rules now require of an RSA key. Applications validate its tokens as before; the key takes a moment longer to make when the provider starts.
+
 ## 0.3.0
 
 - The file holds roles, and follows the template's internal, external and system permissions. `human_permissions` is replaced by `internal_permissions` and `external_permissions`, and the file gains `roles`, each with a `name`, an `issuer` and its `permissions`. Each person has an `issuer` and the `roles` they hold, and may keep a `permissions` list for a case that is not a job role. A token carries every permission of the person's roles and their own permissions in the `roles` claim, as Entra ID does for a group's members.
