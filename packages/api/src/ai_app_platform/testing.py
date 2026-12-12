@@ -23,7 +23,7 @@ class TestIssuer:
     __test__ = False  # a helper, not a test class
 
     def __init__(self) -> None:
-        self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        self.key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
         self.kid = uuid.uuid4().hex
         self.metadata = ProviderMetadata(
             issuer=ISSUER,
