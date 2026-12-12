@@ -121,6 +121,8 @@ This workflow fails when a requirement ID that a specification section or a test
 
 This workflow builds a container image and, when asked, scans it with Trivy, failing on high or critical vulnerabilities that have a fix (the template's 13-delivery-pipeline.md).
 
+Trivy's vulnerability database is kept in the GitHub Actions cache, by day, and downloaded only when the cached copy is out of date, in a step of its own limited to 15 minutes; the scan then uses that copy, with its own 15 minutes. A slow mirror therefore cannot cut the scan short.
+
 **Caller grants:** `contents: read`.
 
 | Input | Required | Default | Description |

@@ -43,10 +43,42 @@ jobs:
           DOCKERFILE: ${{ inputs.dockerfile }}
         run: docker build --file "$DOCKERFILE" --tag image-under-check:ci "$CONTEXT"
 
-      - name: Scan
+      # Trivy's vulnerability database comes from a mirror that is sometimes slow. It is kept in the cache,
+      # by day, so most runs do not download it, and fetched in a step of its own with a generous limit,
+      # so a slow download cannot use up the scan's time: Trivy gives a whole run five minutes by default.
+      - name: Date for the database cache
         if: inputs.scan
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the vulnerability database
+        if: inputs.scan
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/trivy-cache
+          key: trivy-db-${{ steps.day.outputs.day }}
+          restore-keys: trivy-db-
+
+      - name: Download the vulnerability database
+        if: inputs.scan
+        timeout-minutes: 20
         env:
           TRIVY_IMAGE: ${{ inputs.trivy-image }}
+          TRIVY_CACHE: ${{ runner.temp }}/trivy-cache
+        # Trivy downloads the database only when the cached copy is out of date.
         run: |
-          docker run --rm --volume /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
-            image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 image-under-check:ci
+          mkdir -p "$TRIVY_CACHE"
+          docker run --rm --volume "$TRIVY_CACHE:/cache" "$TRIVY_IMAGE" \
+            image --cache-dir /cache --download-db-only --timeout 15m
+
+      - name: Scan
+        if: inputs.scan
+        timeout-minutes: 20
+        env:
+          TRIVY_IMAGE: ${{ inputs.trivy-image }}
+          TRIVY_CACHE: ${{ runner.temp }}/trivy-cache
+        # The scanned image's layers are analysed in memory, so only the database is kept in the cache.
+        run: |
+          docker run --rm --volume /var/run/docker.sock:/var/run/docker.sock --volume "$TRIVY_CACHE:/cache" \
+            "$TRIVY_IMAGE" image --cache-dir /cache --cache-backend memory --skip-db-update --timeout 15m \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 image-under-check:ci
