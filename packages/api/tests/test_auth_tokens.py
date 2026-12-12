@@ -94,7 +94,7 @@ def test_a_delegated_token_needs_the_user_scope(issuer: TestIssuer) -> None:
 
 
 def test_a_token_signed_by_another_key_is_refused(issuer: TestIssuer) -> None:
-    other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    other_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
     with pytest.raises(AuthenticationError):
         validate(issuer, issuer.sign(issuer.claims(["system.read"]), key=other_key))
 
