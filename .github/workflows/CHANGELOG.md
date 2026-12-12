@@ -2,6 +2,10 @@
 
 Each version's changes to the reusable workflows that an application would notice. A breaking change is a new major version.
 
+## 0.5.1
+
+- `image-checks` keeps Trivy's vulnerability database in the GitHub Actions cache, by day, and fetches it in a step of its own, limited to 15 minutes, before the scan. The scan then uses that copy and has its own 15 minutes. Before, a slow download from Trivy's mirror used up the five minutes Trivy gives a whole run by default, and the scan failed with "context deadline exceeded" on an image with no findings. Inputs are unchanged.
+
 ## 0.5.0
 
 - `python-checks` also sets `TEST_RUNTIME_DATABASE_URL` when `postgres-image` is set: the same test database as `TEST_DATABASE_URL`, as `{database-prefix}_runtime`. An application's tests run through it with the API's privileges. A caller whose tests do not read it is unchanged.
