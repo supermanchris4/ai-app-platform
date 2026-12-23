@@ -77,11 +77,10 @@ This workflow checks a Python project managed by uv: Ruff lint and format check,
 
 This workflow checks a Node web interface: lint and format check, type check, unit tests and build, then its end-to-end journeys and accessibility checks against a stack started on the runner (the template's 13-delivery-pipeline.md).
 
-**Caller grants:** `contents: read`, `packages: read`.
+**Caller grants:** `contents: read`.
 
 | Input | Required | Default | Description |
 |---|---|---|---|
-| `github-packages-scope` | No |  | An npm scope whose packages come from GitHub Packages, such as "@example", read with the run's own token; empty for none |
 | `working-directory` | Yes |  | The web interface's directory, holding package.json and package-lock.json |
 | `lint-command` | No | `npm run lint` | The command that lints and checks formatting |
 | `typecheck-command` | No | `npm run typecheck` | The command that type checks |
@@ -95,11 +94,10 @@ This workflow checks a Node web interface: lint and format check, type check, un
 
 This workflow fails when the OpenAPI document generated from the API differs from the one committed beside the web client, or the client's generated types differ from that document (the template's 13-delivery-pipeline.md).
 
-**Caller grants:** `contents: read`, `packages: read`.
+**Caller grants:** `contents: read`.
 
 | Input | Required | Default | Description |
 |---|---|---|---|
-| `github-packages-scope` | No |  | An npm scope whose packages come from GitHub Packages, such as "@example", read with the run's own token; empty for none |
 | `api-directory` | Yes |  | The API's directory, holding pyproject.toml and uv.lock |
 | `web-directory` | Yes |  | The web client's directory, holding package.json and package-lock.json |
 | `command` | No | `npm run check-api` | The command, run from the web client's directory, that fails when the document or types differ |
@@ -222,11 +220,10 @@ This workflow builds the application once (the template's 13-delivery-pipeline.m
 
 The web interface is built in a job of its own, before the image, without the `id-token` permission, so the install and build scripts of its dependencies cannot assume the deploy role.
 
-**Caller grants:** `contents: read`, `id-token: write`, `packages: read`.
+**Caller grants:** `contents: read`, `id-token: write`.
 
 | Input | Required | Default | Description |
 |---|---|---|---|
-| `github-packages-scope` | No |  | An npm scope whose packages come from GitHub Packages, such as "@example", read with the run's own token; empty for none |
 | `environment` | Yes |  | The environment whose image repository receives the build |
 | `github-environment` | No |  | The GitHub Environment the job runs in, for its protection rules and the role's OIDC trust; empty for none, on a plan without environments |
 | `infra-directory` | Yes |  | The root Terraform configuration, whose ecr_repository_url output names the repository |
