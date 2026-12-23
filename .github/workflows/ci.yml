@@ -68,7 +68,6 @@ jobs:
     name: Web platform
     permissions:
       contents: read
-      packages: read
     uses: ./.github/workflows/web-checks.yml
     with:
       working-directory: packages/web

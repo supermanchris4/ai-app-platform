@@ -7,10 +7,6 @@ name: Contract check
 on:
   workflow_call:
     inputs:
-      github-packages-scope:
-        description: An npm scope whose packages come from GitHub Packages, such as "@example", read with the run's own token; empty for none
-        type: string
-        default: ""
       api-directory:
         description: The API's directory, holding pyproject.toml and uv.lock
         type: string
@@ -32,8 +28,6 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      # Reads packages from GitHub Packages, when github-packages-scope names a scope.
-      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,8 +44,6 @@ jobs:
           node-version-file: ${{ inputs.web-directory }}/.nvmrc
           cache: npm
           cache-dependency-path: ${{ inputs.web-directory }}/package-lock.json
-          registry-url: ${{ inputs.github-packages-scope != '' && 'https://npm.pkg.github.com' || '' }}
-          scope: ${{ inputs.github-packages-scope }}
 
       - name: Install the API from its lock file
         working-directory: ${{ inputs.api-directory }}
